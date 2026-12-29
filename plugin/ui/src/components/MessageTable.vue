@@ -77,10 +77,7 @@
                     </li>
                     <li>
                       <span>Severity</span>
-                      <span v-if="field(g, 'severity')" class="field">
-                        <i class="sev-dot" :class="ONMS_SEVERITY[field(g, 'severity')] || 'other'" aria-hidden="true"></i>
-                        <code>{{ field(g, 'severity') }}</code>
-                      </span>
+                      <span v-if="field(g, 'severity')" class="field"><code>{{ field(g, 'severity') }}</code></span>
                       <span v-else class="muted">unknown</span>
                     </li>
                   </ul>
