@@ -67,8 +67,8 @@ is there:
   after OpenNMS has parsed the syslog line (priority, timestamp, hostname and process name removed). It is the
   same text Syslogd matches `<match type="substr">` and `<match type="regex">` expressions against, so you can
   build the expression straight from it.
-- **Syslog fields** of that example: the **process** name (with its own Copy button, for `<process-match>`; Cisco
-  devices put the mnemonic here, e.g. `%LINK-3-UPDOWN`), the **facility** and the **severity**.
+- **Syslog fields** of that example: the **process** name (for `<process-match>`; Cisco devices put the mnemonic
+  here, e.g. `%LINK-3-UPDOWN`), the **facility** and the **severity**. Click a value to select it for copying.
 - **Summary:** event count, distinct messages, first and last seen.
 - **Top nodes:** the devices that sent it most (provisioned nodes link to their node page).
 - **All facilities** and **All severities:** counts across every event in the row, in case they differ from the example.

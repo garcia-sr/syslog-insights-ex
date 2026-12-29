@@ -67,10 +67,7 @@
                   <ul>
                     <li>
                       <span>Process</span>
-                      <span v-if="g.example?.process" class="field">
-                        <code>{{ g.example.process }}</code>
-                        <CopyButton :text="g.example.process" what="process name" label="" />
-                      </span>
+                      <span v-if="g.example?.process" class="field"><code>{{ g.example.process }}</code></span>
                       <span v-else class="muted" title="The syslog message had no process name (tag)">none</span>
                     </li>
                     <li>
@@ -81,7 +78,8 @@
                     <li>
                       <span>Severity</span>
                       <span v-if="field(g, 'severity')" class="field">
-                        <span class="si-sev" :class="ONMS_SEVERITY[field(g, 'severity')] || 'other'"><i></i>{{ field(g, 'severity') }}</span>
+                        <i class="sev-dot" :class="ONMS_SEVERITY[field(g, 'severity')] || 'other'" aria-hidden="true"></i>
+                        <code>{{ field(g, 'severity') }}</code>
                       </span>
                       <span v-else class="muted">unknown</span>
                     </li>
