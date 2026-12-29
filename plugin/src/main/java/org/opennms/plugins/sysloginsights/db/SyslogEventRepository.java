@@ -154,8 +154,13 @@ public class SyslogEventRepository {
     public TableStats tableStats() throws SQLException {
         try (Connection conn = dataSource.getConnection();
              Statement st = conn.createStatement()) {
+            // n_live_tup is maintained continuously by the statistics collector; pg_class.reltuples only
+            // changes after (auto)ANALYZE and can be far behind after a burst of events. Neither counts rows.
             long approxEvents = -1;
-            try (ResultSet rs = st.executeQuery("SELECT reltuples::bigint FROM pg_class WHERE relname = 'events' AND relkind = 'r'")) {
+            try (ResultSet rs = st.executeQuery("""
+                    SELECT COALESCE(
+                             (SELECT n_live_tup FROM pg_stat_user_tables WHERE relname = 'events' AND schemaname = current_schema()),
+                             (SELECT reltuples::bigint FROM pg_class WHERE relname = 'events' AND relkind = 'r'))""")) {
                 if (rs.next()) {
                     approxEvents = rs.getLong(1);
                 }

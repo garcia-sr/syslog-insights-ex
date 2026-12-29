@@ -146,7 +146,7 @@
       <template v-else-if="report && report.totals.events > 0">
         <MessageTable v-if="tab === 'table'" :groups="report.groups" :masked="masked" />
         <Heatmap v-else-if="tab === 'time'" :rows="heatRows('series')" :columns="timeColumns" aria-label="Events per message over time" />
-        <Heatmap v-else :rows="heatRows('sourceCounts')" :columns="nodeColumns" aria-label="Events per message by node" />
+        <Heatmap v-else :rows="heatRows('sourceCounts')" :columns="nodeColumns" max-column="6rem" aria-label="Events per message by node" />
       </template>
 
       <div v-else-if="report" class="si-empty">

@@ -1,9 +1,9 @@
 <template>
   <div class="si-heatmap">
-    <div class="hm" :style="{ gridTemplateColumns: `minmax(12rem, 26rem) repeat(${columns.length}, minmax(1.25rem, 1fr))` }" role="grid" :aria-label="ariaLabel">
+    <div class="hm" :style="{ gridTemplateColumns: `minmax(12rem, 26rem) repeat(${columns.length}, minmax(1.25rem, ${maxColumn}))` }" role="grid" :aria-label="ariaLabel">
       <template v-for="(row, r) in rows" :key="r">
         <div class="hm-label" role="rowheader" :title="row.title">
-          <span class="r">{{ row.rank }}</span><span>{{ row.label }}</span>
+          <span class="r">{{ row.rank }}</span><span class="t">{{ row.label }}</span>
         </div>
         <div
           v-for="(v, c) in row.values"
@@ -31,7 +31,7 @@
       </span>
     </div>
 
-    <div v-if="tip" class="si-tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">
+    <div v-if="tip" ref="tipEl" class="si-tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">
       <strong>{{ fmtNumber(tip.value) }}</strong> events<br />
       <span>{{ tip.column }}</span>
       <div class="t-msg">#{{ tip.rank }} {{ tip.message }}</div>
@@ -48,7 +48,9 @@ const props = defineProps({
   rows: { type: Array, required: true },
   // [{ label, title, showLabel }]
   columns: { type: Array, required: true },
-  ariaLabel: { type: String, default: 'Heatmap' }
+  ariaLabel: { type: String, default: 'Heatmap' },
+  // Widest a column may grow; keeps a 3-node heatmap from turning into wide bars.
+  maxColumn: { type: String, default: '1fr' }
 })
 
 const max = computed(() => Math.max(1, ...props.rows.flatMap((r) => r.values)))
@@ -66,13 +68,17 @@ function show(e, row, c, value) {
   tip.value = { value, column: props.columns[c].title, rank: row.rank, message: row.title, x: 0, y: 0 }
   move(e)
 }
+const tipEl = ref(null)
 function move(e) {
   if (!tip.value) return
   const pad = 14
-  const w = 320
+  // Use the tooltip's real size (max 28rem) so it flips left/up before it leaves the window.
+  const w = tipEl.value?.offsetWidth || 448
+  const h = tipEl.value?.offsetHeight || 80
   const x = e.clientX + pad + w > window.innerWidth ? e.clientX - pad - w : e.clientX + pad
+  const y = e.clientY + pad + h > window.innerHeight ? e.clientY - pad - h : e.clientY + pad
   tip.value.x = Math.max(4, x)
-  tip.value.y = e.clientY + pad
+  tip.value.y = Math.max(4, y)
 }
 const hide = () => { tip.value = null }
 </script>

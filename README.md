@@ -5,21 +5,114 @@ event (`uei.opennms.org/syslogd/<facility>/<severity>`). The text is only visibl
 system thousands of these pile up, and real problems get lost in the noise.
 
 Syslog Insights adds a **Plugins → Syslog Insights** page to the OpenNMS web UI. It groups those events by what
-the message says and counts them:
+the message says and counts them, so you can see in a few seconds which messages flood the system, which
+devices send them, and when.
 
-- **Top messages:** top 5 / 10 / 25 / 100 / 250 messages with counts, share of all syslog events, number of
-  sending nodes, severities, last seen, and a trend line. Click a row for an example message and the nodes
-  sending it.
-- **Group similar messages** (default on): messages that differ only in an IP address, interface name, MAC
-  address, number or timestamp are counted together, e.g. `Interface <IF>, changed state to down`. Turn it off
-  to count only identical message text.
-- **Over time** and **By node:** heatmaps that show when each message happens and which devices send it.
-- **Time range:** last hour, 24 hours, 7 days, 30 days, custom, or *Everything* (asks for confirmation first,
-  because it reads every stored event).
-- **Export:** Excel (`.xlsx`, with Summary, Top messages, By node and Over time sheets) or CSV.
+![Syslog Insights inside the OpenNMS web UI](docs/images/overview.png)
 
-Each frequent message on the list is a candidate for a `syslogd-configuration` rule (its own UEI, alarm data
+Each frequent message on the list is a candidate for a `syslogd-configuration` rule (its own UEI, alarm data,
 or discard), which is the long-term fix for the noise.
+
+## A tour of the page
+
+*Screenshots are from a Horizon 36 test system with about 4,000 test syslog messages over 24 hours.*
+
+### Report options
+
+The bar at the top controls what the report covers:
+
+| Option | What it does |
+|---|---|
+| **Time range** | Last hour, 24 hours, 7 days, 30 days, or **Custom** (pick a start and end). **Everything** (orange dot) reads every stored event and asks for confirmation first; see [below](#the-everything-time-range). |
+| **Show top** | How many messages to list: 5, 10, 25, 100 or 250. The totals always cover all messages, not just the ones shown. |
+| **Events** | **Generic syslogd events** (the default) are the messages no `syslogd-configuration` rule matched: the noise this plugin is for. **All events from syslogd** also includes messages a rule already turned into their own event, e.g. OpenNMS' built-in sshd and sudo rules. |
+| **Group similar messages** | On: messages that differ only in an address, interface, number or timestamp are counted as one. Off: only identical text is counted together. See [Grouping](#grouping-similar-messages). |
+| **Refresh** | Results are reused for 5 minutes to spare the database. Refresh queries again right away. |
+
+**Export CSV** and **Export Excel** (top right) download exactly what is on screen. The Excel file has four
+sheets: *Summary* (the options used and totals), *Top messages*, *By node*, and *Over time*. Header rows are
+frozen and filterable, and counts and dates are real numbers, so you can sort and sum them. Times are in your
+browser's time zone.
+
+### Totals
+
+The tiles under the options summarize the whole time range:
+
+- **Syslog events:** how many matching events were stored in the range.
+- **Distinct messages:** how many different message texts they contain.
+- **Message patterns:** how many groups remain after grouping similar messages (only shown when grouping is on).
+  Here, 1,100 different texts collapse into 32 patterns.
+- **Sending nodes:** nodes plus senders OpenNMS couldn't match to a node (shown by IP address or syslog hostname).
+- **Top N share:** how much of all syslog traffic the rows on screen account for. A high number means a few
+  messages make up most of the noise, and a few `syslogd-configuration` rules will clean up most of it.
+
+### Top messages
+
+Each row is one message (or pattern), busiest first:
+
+- **Message pattern:** the message with its changing parts replaced by grey placeholder chips (`IF` interface,
+  `IP` address, `NUM` number, `MAC`, `TIME`, `HEX`). Below it is a real example (*e.g. …*).
+- **Events** and the bar: how many times it arrived. The bar compares rows with each other.
+- **Share:** its percentage of all syslog events in the range.
+- **Nodes:** how many different devices sent it.
+- **Severity:** the syslog severities seen, colored like OpenNMS colors them (Emergency/Critical red,
+  Alert orange, Error amber, Warning yellow, Notice/Informational/Debug green).
+- **Last seen** and **Trend:** when it last arrived, and a small line showing its volume across the time range.
+
+Click a row to see the full example message, first and last seen, the top sending nodes (provisioned nodes link
+to their node page), and the facility and severity breakdown:
+
+![An expanded row: example message, top nodes, facilities and severities](docs/images/row-details.png)
+
+This example is the kind of message the plugin exists to surface: only 36 *Out of memory* events, at
+*Emergency* severity, buried among thousands of interface flaps.
+
+### Over time
+
+A heatmap of the listed messages (rows) across the time range (columns). Darker blue means more events (in the light theme). The
+color scale is logarithmic, so quieter messages stay visible next to very noisy ones. Hover over a cell for the
+exact count and time slot. A dark vertical band, like the one around 6 AM here, is a burst where many messages
+spiked together: often a single event (a reboot, a link failure, a config push) worth looking into.
+
+![Over time heatmap with a tooltip](docs/images/over-time.png)
+
+### By node
+
+The same messages against the busiest sending nodes. Use it to tell a message that comes from one misbehaving
+device apart from one every device sends (which usually means a configuration or logging-level issue).
+
+![By node heatmap](docs/images/by-node.png)
+
+### Grouping similar messages
+
+With grouping **on** (the default), `Interface Gi1/0/1, changed state to down` and
+`Interface Gi1/0/2, changed state to down` count as one pattern, `Interface <IF>, changed state to down`. This
+is usually what you want: it shows the *kind* of message, which is what a `syslogd-configuration` rule matches.
+
+Turn grouping **off** to count identical text only. That is useful to find the single exact message that
+repeats most, e.g. one interface that keeps flapping:
+
+![Exact-match mode: rows are identical message texts](docs/images/exact-mode.png)
+
+Grouping recognizes IPv4/IPv6 addresses, MAC addresses, Cisco/Juniper/Linux interface names, timestamps, hex
+values and standalone numbers. Numbers glued to a word are kept as they are (`fan3`, `core-sw-12`), so
+`Faulty fan1 detected` and `Faulty fan2 detected` still show as separate rows.
+
+### The "Everything" time range
+
+**Everything** reads all syslog events stored in the database instead of a time range. On a large system that
+can take minutes and load PostgreSQL, so the page asks first and shows how big the events table is and how old
+its oldest event is. The query is stopped automatically after 180 seconds (configurable, see
+[Settings](#settings)), and administrators can remove the option completely.
+
+![Confirmation before reporting on every stored event](docs/images/everything-warning.png)
+
+### Dark mode
+
+The page follows the OpenNMS theme, including dark mode (the light/dark button in the header). In dark mode the heatmap colors are reversed, so
+lighter means more events:
+
+![Syslog Insights in dark mode](docs/images/dark-mode.png)
 
 ## Supported versions
 
@@ -115,3 +208,6 @@ last 24 hours. Use it only on a test server, with Syslogd enabled (`CORE_SERVICE
 ```bash
 python3 tools/send-test-syslog.py --count 4000 --port 10514
 ```
+
+`tools/take-screenshots.py` regenerates the images in `docs/images` with a headless browser (see the comments at
+the top of the script).

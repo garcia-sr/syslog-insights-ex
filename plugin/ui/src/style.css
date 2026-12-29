@@ -216,6 +216,8 @@
   max-width: 26rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .si-heatmap .hm-label .r { color: var(--si-text-2); font-family: var(--si-font); min-width: 1.5rem; }
+.si-heatmap .hm-label { min-width: 0; }
+.si-heatmap .hm-label .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .si-heatmap .hm-cell { height: 1.75rem; min-width: 1.25rem; border-radius: 2px; background: var(--si-seq-0); position: relative; }
 .si-heatmap .hm-cell:hover, .si-heatmap .hm-cell:focus-visible { outline: 2px solid var(--si-text); outline-offset: 0; z-index: 1; }
 .si-heatmap .hm-col {
