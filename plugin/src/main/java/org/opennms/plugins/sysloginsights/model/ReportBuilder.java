@@ -41,6 +41,8 @@ public final class ReportBuilder {
         final long[] last = new long[groupCount];
         Arrays.fill(first, Long.MAX_VALUE);
         final long[] messageCount = new long[snap.messageCount()];
+        final long[] messageExample = new long[snap.messageCount()];
+        Arrays.fill(messageExample, Long.MAX_VALUE);
         long total = 0;
         for (int r = 0; r < snap.size(); r++) {
             final int msg = snap.rowMessage(r);
@@ -48,6 +50,7 @@ public final class ReportBuilder {
             final long c = snap.rowCount(r);
             count[g] += c;
             messageCount[msg] += c;
+            messageExample[msg] = Math.min(messageExample[msg], snap.rowExample(r));
             first[g] = Math.min(first[g], snap.rowFirst(r));
             last[g] = Math.max(last[g], snap.rowLast(r));
             total += c;
@@ -135,6 +138,8 @@ public final class ReportBuilder {
                     i + 1,
                     groupKeys.get(g),
                     snap.message(sampleOf[g]),
+                    messageExample[sampleOf[g]],
+                    snap.example(messageExample[sampleOf[g]]),
                     count[g],
                     total == 0 ? 0 : (100.0 * count[g]) / total,
                     variants[g],

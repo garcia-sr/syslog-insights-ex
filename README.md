@@ -30,7 +30,8 @@ The bar at the top controls what the report covers:
 | **Refresh** | Results are reused for 5 minutes to spare the database. Refresh queries again right away. |
 
 **Export CSV** and **Export Excel** (top right) download exactly what is on screen. The Excel file has four
-sheets: *Summary* (the options used and totals), *Top messages*, *By node*, and *Over time*. Header rows are
+sheets: *Summary* (the options used and totals), *Top messages* (including each row's example message, process,
+facility and severity), *By node*, and *Over time*. Header rows are
 frozen and filterable, and counts and dates are real numbers, so you can sort and sum them. Times are in your
 browser's time zone.
 
@@ -59,10 +60,20 @@ Each row is one message (or pattern), busiest first:
   Alert orange, Error amber, Warning yellow, Notice/Informational/Debug green).
 - **Last seen** and **Trend:** when it last arrived, and a small line showing its volume across the time range.
 
-Click a row to see the full example message, first and last seen, the top sending nodes (provisioned nodes link
-to their node page), and the facility and severity breakdown:
+Click a row to open its details. Everything you need to write a `syslogd-configuration` rule for that message
+is there:
 
-![An expanded row: example message, top nodes, facilities and severities](docs/images/row-details.png)
+- **Example message:** one real message from the row, in full, with a **Copy** button. This is the message text
+  after OpenNMS has parsed the syslog line (priority, timestamp, hostname and process name removed). It is the
+  same text Syslogd matches `<match type="substr">` and `<match type="regex">` expressions against, so you can
+  build the expression straight from it.
+- **Syslog fields** of that example: the **process** name (with its own Copy button, for `<process-match>`; Cisco
+  devices put the mnemonic here, e.g. `%LINK-3-UPDOWN`), the **facility** and the **severity**.
+- **Summary:** event count, distinct messages, first and last seen.
+- **Top nodes:** the devices that sent it most (provisioned nodes link to their node page).
+- **All facilities** and **All severities:** counts across every event in the row, in case they differ from the example.
+
+![An expanded row: example message with copy button, syslog fields, top nodes](docs/images/row-details.png)
 
 This example is the kind of message the plugin exists to surface: only 36 *Out of memory* events, at
 *Emergency* severity, buried among thousands of interface flaps.
@@ -193,6 +204,8 @@ It is built to stay light even when PostgreSQL runs on the same server as OpenNM
   syslog UEIs are matched by an exact list so the UEI index stays usable, and each message is fetched from
   `event_parameters` by its primary key.
 - **Safety limits.** Read-only transaction, a statement timeout, and a row cap.
+- **Process names on demand.** The process, facility and severity shown in a row's details are fetched afterwards,
+  only for the rows on screen (one key lookup each, at most 250), and cached with the result.
 - **Caching.** Results are reused for 5 minutes, so refreshing, changing Top N, toggling grouping or exporting
   doesn't query again.
 - **One at a time.** Only one report query runs at a time across all users.

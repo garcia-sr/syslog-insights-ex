@@ -8,7 +8,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import javax.sql.DataSource;
@@ -55,7 +58,8 @@ public class SyslogEventRepository {
                    floor(extract(epoch FROM e.eventtime) / ?)::bigint AS bucket,
                    count(*) AS events,
                    min(e.eventtime) AS first_seen,
-                   max(e.eventtime) AS last_seen
+                   max(e.eventtime) AS last_seen,
+                   min(e.eventid) AS example_event
               FROM events e
               JOIN event_parameters p ON p.eventid = e.eventid AND p.name = 'syslogmessage'
              WHERE %s
@@ -124,7 +128,7 @@ public class SyslogEventRepository {
                             final int nodeId = rs.getInt(3);
                             final Integer node = rs.wasNull() ? null : nodeId;
                             snap.addRow(rs.getString(1), rs.getString(2), node, rs.getString(4), rs.getLong(5),
-                                    rs.getLong(6), rs.getTimestamp(7).getTime(), rs.getTimestamp(8).getTime());
+                                    rs.getLong(6), rs.getTimestamp(7).getTime(), rs.getTimestamp(8).getTime(), rs.getLong(9));
                         }
                     } finally {
                         if (ueis != null) {
@@ -148,6 +152,61 @@ public class SyslogEventRepository {
                 }
             }
         }
+    }
+
+    /**
+     * Syslog fields of a few example events (process name, facility, severity), for the rows on screen.
+     * At most one primary-key lookup per event and parameter, so it costs next to nothing.
+     *
+     * @return one entry per requested id; fields are null when the event lacks that parameter
+     */
+    public Map<Long, Snapshot.Example> loadExamples(Collection<Long> eventIds, int statementTimeoutSeconds) throws SQLException {
+        final Map<Long, Snapshot.Example> result = new HashMap<>();
+        if (eventIds.isEmpty()) {
+            return result;
+        }
+        final Map<Long, Map<String, String>> params = new HashMap<>();
+        try (Connection conn = dataSource.getConnection()) {
+            final boolean wasAutoCommit = conn.getAutoCommit();
+            final boolean wasReadOnly = conn.isReadOnly();
+            try {
+                conn.setAutoCommit(false);
+                conn.setReadOnly(true);
+                try (Statement st = conn.createStatement()) {
+                    st.execute("SET LOCAL statement_timeout = " + Math.max(1, statementTimeoutSeconds) * 1000L);
+                }
+                final Array ids = conn.createArrayOf("int8", eventIds.toArray());
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT eventid, name, value FROM event_parameters"
+                                + " WHERE eventid = ANY (?) AND name IN ('process', 'service', 'severity')")) {
+                    ps.setArray(1, ids);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            params.computeIfAbsent(rs.getLong(1), k -> new HashMap<>()).put(rs.getString(2), rs.getString(3));
+                        }
+                    }
+                } finally {
+                    ids.free();
+                }
+            } finally {
+                try {
+                    conn.rollback();
+                    conn.setReadOnly(wasReadOnly);
+                    conn.setAutoCommit(wasAutoCommit);
+                } catch (SQLException e) {
+                    LOG.warn("Syslog Insights: could not reset pooled connection: {}", e.getMessage());
+                }
+            }
+        }
+        for (Long id : eventIds) {
+            final Map<String, String> p = params.getOrDefault(id, Map.of());
+            result.put(id, new Snapshot.Example(blankToNull(p.get("process")), blankToNull(p.get("service")), blankToNull(p.get("severity"))));
+        }
+        return result;
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s;
     }
 
     /** Cheap facts for the "everything" warning: planner row estimate and oldest event (index lookups). */

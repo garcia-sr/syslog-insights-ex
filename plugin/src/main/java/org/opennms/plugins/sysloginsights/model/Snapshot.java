@@ -17,6 +17,13 @@ import java.util.Objects;
  */
 public final class Snapshot {
 
+    /**
+     * Syslog fields of one example event, for writing a syslogd-configuration rule. Any field may be null
+     * (older events or non-syslog UEIs may lack the parameter).
+     */
+    public record Example(String process, String facility, String severity) {
+    }
+
     /** Where an event came from: a provisioned node, or (when no node matched) the sender IP or syslog hostname. */
     public record Source(Integer nodeId, String ipAddr) {
         public String key() {
@@ -46,6 +53,7 @@ public final class Snapshot {
     private long[] rowCount = new long[1024];
     private long[] rowFirst = new long[1024];
     private long[] rowLast = new long[1024];
+    private long[] rowExample = new long[1024];
 
     private boolean truncated;
     private long elapsedMs;
@@ -66,7 +74,7 @@ public final class Snapshot {
      * @param absoluteBucket floor(epochSeconds / bucketSeconds) of the events in this row
      */
     public void addRow(String message, String uei, Integer nodeId, String ipAddr, long absoluteBucket,
-                       long count, long firstMs, long lastMs) {
+                       long count, long firstMs, long lastMs, long exampleEventId) {
         if (size == rowMessage.length) {
             grow();
         }
@@ -81,6 +89,7 @@ public final class Snapshot {
         rowCount[size] = count;
         rowFirst[size] = firstMs;
         rowLast[size] = lastMs;
+        rowExample[size] = exampleEventId;
         size++;
     }
 
@@ -100,6 +109,7 @@ public final class Snapshot {
         rowCount = Arrays.copyOf(rowCount, n);
         rowFirst = Arrays.copyOf(rowFirst, n);
         rowLast = Arrays.copyOf(rowLast, n);
+        rowExample = Arrays.copyOf(rowExample, n);
     }
 
     /** Pattern index for every message index; computed once per snapshot, then reused. */
@@ -128,6 +138,21 @@ public final class Snapshot {
         return patterns;
     }
 
+    /** Example details loaded so far, by event id; filled lazily for the groups that are shown. */
+    private final Map<Long, Example> examples = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public Example example(long eventId) {
+        return examples.get(eventId);
+    }
+
+    public boolean hasExample(long eventId) {
+        return examples.containsKey(eventId);
+    }
+
+    public void putExample(long eventId, Example example) {
+        examples.put(eventId, example);
+    }
+
     public void putNodeLabel(int nodeId, String label) {
         nodeLabels.put(nodeId, label);
     }
@@ -154,6 +179,8 @@ public final class Snapshot {
     public long rowCount(int row) { return rowCount[row]; }
     public long rowFirst(int row) { return rowFirst[row]; }
     public long rowLast(int row) { return rowLast[row]; }
+    /** One event id from this row (the lowest), used to look up the example's syslog fields. */
+    public long rowExample(int row) { return rowExample[row]; }
 
     public String message(int id) { return messages.get(id); }
     public int messageCount() { return messages.size(); }

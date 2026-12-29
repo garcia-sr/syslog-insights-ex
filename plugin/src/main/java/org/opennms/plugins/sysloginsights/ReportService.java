@@ -3,7 +3,9 @@ package org.opennms.plugins.sysloginsights;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -14,6 +16,8 @@ import org.opennms.plugins.sysloginsights.model.Report;
 import org.opennms.plugins.sysloginsights.model.ReportBuilder;
 import org.opennms.plugins.sysloginsights.model.Snapshot;
 import org.opennms.plugins.sysloginsights.model.TimeRange;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Runs reports with two protections for the database:
@@ -26,6 +30,7 @@ import org.opennms.plugins.sysloginsights.model.TimeRange;
  * Settings come from {@code etc/org.opennms.plugins.sysloginsights.cfg}.
  */
 public class ReportService {
+    private static final Logger LOG = LoggerFactory.getLogger(ReportService.class);
 
     /** Thrown when another report is already querying the database. */
     public static class BusyException extends RuntimeException {
@@ -98,7 +103,37 @@ public class ReportService {
                 queryPermit.release();
             }
         }
-        return ReportBuilder.build(snap, range.key(), grouping, scope, limit, maxRows, fromCache);
+        Report report = ReportBuilder.build(snap, range.key(), grouping, scope, limit, maxRows, fromCache);
+        if (loadMissingExamples(snap, report)) {
+            report = ReportBuilder.build(snap, range.key(), grouping, scope, limit, maxRows, fromCache);
+        }
+        return report;
+    }
+
+    /**
+     * Looks up process / facility / severity for the example events of the groups on screen that don't
+     * have them yet. Tiny (one key lookup per shown group) and cached in the snapshot, so it doesn't take
+     * the query permit. A failure only leaves those fields empty; the report itself still succeeds.
+     *
+     * @return true if anything was loaded and the report should be rebuilt
+     */
+    private boolean loadMissingExamples(Snapshot snap, Report report) {
+        final List<Long> missing = new ArrayList<>();
+        for (Report.Group g : report.groups()) {
+            if (!snap.hasExample(g.exampleEventId())) {
+                missing.add(g.exampleEventId());
+            }
+        }
+        if (missing.isEmpty()) {
+            return false;
+        }
+        try {
+            repository.loadExamples(missing, Math.min(statementTimeoutSeconds, 30)).forEach(snap::putExample);
+            return true;
+        } catch (Exception e) {
+            LOG.warn("Syslog Insights: could not load example syslog fields: {}", e.getMessage());
+            return false;
+        }
     }
 
     private Snapshot cached(String key) {

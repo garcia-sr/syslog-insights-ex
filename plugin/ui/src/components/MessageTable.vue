@@ -55,7 +55,38 @@
           <tr v-if="open.has(g.rank)" class="si-details">
             <td colspan="9">
               <div class="grid">
-                <div class="raw" v-if="masked">{{ g.sample }}</div>
+                <div class="example">
+                  <div class="example-head">
+                    <h3>{{ masked ? 'Example message' : 'Message' }}</h3>
+                    <CopyButton :text="g.sample" what="message" />
+                  </div>
+                  <div class="raw">{{ g.sample }}</div>
+                </div>
+                <div>
+                  <h3 title="From the example message above. These are what a syslogd-configuration rule can match on.">Syslog fields</h3>
+                  <ul>
+                    <li>
+                      <span>Process</span>
+                      <span v-if="g.example?.process" class="field">
+                        <code>{{ g.example.process }}</code>
+                        <CopyButton :text="g.example.process" what="process name" label="" />
+                      </span>
+                      <span v-else class="muted" title="The syslog message had no process name (tag)">none</span>
+                    </li>
+                    <li>
+                      <span>Facility</span>
+                      <span v-if="field(g, 'facility')" class="field"><code>{{ field(g, 'facility') }}</code></span>
+                      <span v-else class="muted">unknown</span>
+                    </li>
+                    <li>
+                      <span>Severity</span>
+                      <span v-if="field(g, 'severity')" class="field">
+                        <span class="si-sev" :class="ONMS_SEVERITY[field(g, 'severity')] || 'other'"><i></i>{{ field(g, 'severity') }}</span>
+                      </span>
+                      <span v-else class="muted">unknown</span>
+                    </li>
+                  </ul>
+                </div>
                 <div>
                   <h3>Summary</h3>
                   <ul>
@@ -76,13 +107,13 @@
                   </ul>
                 </div>
                 <div v-if="Object.keys(g.facilities).length">
-                  <h3>Facilities</h3>
+                  <h3 title="Facility counts across every event in this row">All facilities</h3>
                   <ul>
                     <li v-for="(n, f) in g.facilities" :key="f"><span>{{ f }}</span><span class="num">{{ fmtNumber(n) }}</span></li>
                   </ul>
                 </div>
                 <div v-if="Object.keys(g.severities).length">
-                  <h3>Severities</h3>
+                  <h3 title="Severity counts across every event in this row">All severities</h3>
                   <ul>
                     <li v-for="(n, s) in g.severities" :key="s"><span>{{ s }}</span><span class="num">{{ fmtNumber(n) }}</span></li>
                   </ul>
@@ -106,6 +137,7 @@
 import { computed, reactive, watch } from 'vue'
 import MessageText from './MessageText.vue'
 import Sparkline from './Sparkline.vue'
+import CopyButton from './CopyButton.vue'
 import { fmtAgo, fmtDateTime, fmtNumber, fmtPercent, ONMS_SEVERITY } from '../format'
 import { nodeUrl } from '../api'
 
@@ -119,6 +151,15 @@ watch(() => props.groups, () => open.clear())
 
 const max = computed(() => Math.max(1, ...props.groups.map((g) => g.count)))
 const barWidth = (n) => `${Math.max(1, (100 * n) / max.value).toFixed(1)}%`
+
+// Facility / severity of the example event; when that lookup is missing, fall back to the group's
+// breakdown if it has exactly one value.
+function field(g, name) {
+  if (g.example?.[name]) return g.example[name]
+  const counts = name === 'facility' ? g.facilities : g.severities
+  const keys = Object.keys(counts || {})
+  return keys.length === 1 ? keys[0] : null
+}
 
 function toggle(rank) {
   if (open.has(rank)) open.delete(rank)

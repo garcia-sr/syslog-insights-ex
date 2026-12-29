@@ -28,9 +28,9 @@ class ExportTest {
         final long b = from.getEpochSecond() / 300;
         // Hostile device text: a formula, quotes, commas, newline, XML metacharacters, a control character.
         s.addRow("=HYPERLINK(\"http://evil\",\"x\")", "uei.opennms.org/syslogd/user/Notice", 1, "10.0.0.1", b, 3,
-                from.toEpochMilli(), from.toEpochMilli());
+                from.toEpochMilli(), from.toEpochMilli(), 1L);
         s.addRow("a, \"quoted\" <tag> & \u0007bell\nline2", "uei.opennms.org/syslogd/user/Error", null, "10.0.0.9", b, 2,
-                from.toEpochMilli(), from.toEpochMilli());
+                from.toEpochMilli(), from.toEpochMilli(), 1L);
         return ReportBuilder.build(s, "1h", Report.Grouping.EXACT, Report.Scope.GENERIC, 25, 500_000, false);
     }
 
@@ -61,6 +61,7 @@ class ExportTest {
             DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new ByteArrayInputStream(parts.get(name)));
         }
         final String sheet2 = new String(parts.get("xl/worksheets/sheet2.xml"), StandardCharsets.UTF_8);
+        assertTrue(sheet2.contains("Example process"), "process column present");
         assertTrue(sheet2.contains("&lt;tag&gt; &amp; bell"), "control character dropped, markup escaped");
         assertFalse(sheet2.contains("\u0007"));
     }

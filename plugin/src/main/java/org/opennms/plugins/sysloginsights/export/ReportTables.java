@@ -35,7 +35,7 @@ public final class ReportTables {
     public static Sheet topMessages(Report r) {
         final boolean pattern = r.grouping() == Report.Grouping.PATTERN;
         final List<String> headers = List.of("Rank", pattern ? "Message pattern" : "Message", "Example message",
-                "Events", "% of all syslog events", "Distinct messages", "Nodes", "Severities", "Facilities",
+                "Example process", "Example facility", "Example severity", "Events", "% of all syslog events", "Distinct messages", "Nodes", "Severities", "Facilities",
                 "Other UEIs", "First seen", "Last seen", "Top nodes");
         final List<List<Cell>> rows = new ArrayList<>();
         for (Report.Group g : r.groups()) {
@@ -43,6 +43,9 @@ public final class ReportTables {
                     Cell.number(g.rank()),
                     Cell.wrap(g.key()),
                     Cell.wrap(g.sample()),
+                    Cell.text(g.example() == null ? null : g.example().process()),
+                    Cell.text(g.example() == null ? null : g.example().facility()),
+                    Cell.text(g.example() == null ? null : g.example().severity()),
                     Cell.number(g.count()),
                     Cell.percent(g.percent()),
                     Cell.number(g.variants()),
@@ -57,7 +60,7 @@ public final class ReportTables {
                             .collect(Collectors.joining(", ")))));
         }
         return new Sheet("Top messages", headers, rows,
-                new int[]{6, 60, 60, 10, 12, 10, 8, 28, 22, 22, 20, 20, 40}, true);
+                new int[]{6, 60, 60, 18, 14, 14, 10, 12, 10, 8, 28, 22, 22, 20, 20, 40}, true);
     }
 
     public static Sheet byNode(Report r) {

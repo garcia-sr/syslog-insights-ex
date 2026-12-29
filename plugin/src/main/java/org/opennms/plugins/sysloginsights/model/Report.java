@@ -49,6 +49,8 @@ public record Report(
      *
      * @param key          the pattern (grouping PATTERN) or the exact message (grouping EXACT)
      * @param sample       the most frequent raw message in the group
+     * @param example      syslog fields (process, facility, severity) of one event carrying {@code sample};
+     *                     null until loaded, or if the lookup failed
      * @param variants     how many distinct raw messages the group contains
      * @param series       event count per time bucket, aligned to {@link Report#bucketStarts()}
      * @param sourceCounts event count per column of {@link Report#sourceColumns()}
@@ -58,6 +60,8 @@ public record Report(
             int rank,
             String key,
             String sample,
+            long exampleEventId,
+            Snapshot.Example example,
             long count,
             double percent,
             int variants,
