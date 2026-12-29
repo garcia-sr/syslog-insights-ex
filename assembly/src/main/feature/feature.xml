@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<features name="syslog-insights-${project.version}" xmlns="http://karaf.apache.org/xmlns/features/v1.4.0">
+    <!-- Installed automatically when the .kar lands in ${OPENNMS_HOME}/deploy. -->
+    <feature name="syslog-insights" description="Syslog Insights" version="${project.version}" install="auto">
+        <feature dependency="true">aries-blueprint</feature>
+        <bundle>mvn:org.opennms.plugins.sysloginsights/syslog-insights-plugin/${project.version}</bundle>
+    </feature>
+</features>

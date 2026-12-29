@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.opennms.plugins.sysloginsights</groupId>
+        <artifactId>syslog-insights-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <!-- Produces syslog-insights.kar: drop it into ${OPENNMS_HOME}/deploy to install. -->
+    <artifactId>syslog-insights</artifactId>
+    <packaging>kar</packaging>
+    <name>Syslog Insights :: KAR</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>syslog-insights-plugin</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>syslog-insights</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.karaf.tooling</groupId>
+                <artifactId>karaf-maven-plugin</artifactId>
+                <extensions>true</extensions>
+                <configuration>
+                    <!-- Only package what feature.xml lists; OpenNMS supplies everything else. -->
+                    <includeTransitiveDependency>false</includeTransitiveDependency>
+                    <aggregateFeatures>false</aggregateFeatures>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

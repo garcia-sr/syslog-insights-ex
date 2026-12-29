@@ -1,0 +1,9 @@
+target/
+# Node.js and npm downloaded by the build
+plugin/ui/node/
+plugin/ui/node_modules/
+plugin/ui/dist/
+.DS_Store
+.idea/
+*.iml
+.vscode/
