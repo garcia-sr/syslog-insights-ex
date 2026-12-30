@@ -238,13 +238,22 @@
             <span>Event source</span>
             <input v-model.trim="sourceName" type="text" spellcheck="false" />
           </label>
-          <button class="sx-btn primary" type="button" :disabled="!!eventProblems.length || eventSaving" @click="saveEvent">
+          <button
+            class="sx-btn primary"
+            type="button"
+            :disabled="!!eventProblems.length || eventSaving || !info?.admin"
+            :title="info?.admin ? '' : 'Only OpenNMS administrators (ROLE_ADMIN) can change the event configuration'"
+            @click="saveEvent"
+          >
             {{ eventSaving ? 'Saving…' : 'Add to Event Configuration' }}
           </button>
           <CopyButton :text="eventXmlText" what="event XML" />
           <button class="sx-btn" type="button" :disabled="!!eventProblems.length" @click="download(`${sourceName || 'events'}.events.xml`, eventFileText)">Download</button>
         </div>
         <ul v-if="eventProblems.length" class="sx-problems"><li v-for="p in eventProblems" :key="p">{{ p }}</li></ul>
+        <p v-if="info && !info.admin" class="hint small">
+          Adding event definitions needs the OpenNMS admin role (ROLE_ADMIN). You can still copy or download the XML and send it to an administrator.
+        </p>
         <div v-if="eventError" class="sx-banner error" role="alert"><div><strong>Not saved</strong>{{ eventError }}</div></div>
         <div v-if="eventResult" class="sx-banner ok" role="status">
           <div>
@@ -286,7 +295,7 @@
         </div>
         <ul v-if="ruleProblems.length" class="sx-problems"><li v-for="p in ruleProblems" :key="p">{{ p }}</li></ul>
         <p v-if="info && !info.admin" class="hint small">
-          Installing needs the OpenNMS admin role. You can still copy or download the rule and send it to an administrator.
+          Installing needs the OpenNMS admin role (ROLE_ADMIN). You can still copy or download the rule and send it to an administrator.
         </p>
         <p class="hint small">
           By hand: save the file as <code>etc/syslog/{{ fileName || 'custom' }}.syslog.xml</code>, add

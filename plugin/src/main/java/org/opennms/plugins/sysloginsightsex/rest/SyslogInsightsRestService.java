@@ -81,21 +81,21 @@ public interface SyslogInsightsRestService {
     Response tokens(@QueryParam("message") String message);
 
     /**
-     * Runs a regex against the distinct messages of the report for the same scope and time range.
+     * Runs a regex against the distinct messages of the report for the same scope and time range. A GET, so
+     * every user who can open the report can test (OpenNMS lets only ROLE_REST / ROLE_ADMIN POST to /rest).
      *
      * @param sample the row's example message; messages with the same pattern should match
      */
-    @POST
+    @GET
     @Path("/definition/test")
-    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
     @Produces(MediaType.APPLICATION_JSON)
-    Response testRegex(@FormParam("regex") String regex,
-                       @FormParam("sample") String sample,
-                       @FormParam("range") @DefaultValue("24h") String range,
-                       @FormParam("from") Long from,
-                       @FormParam("to") Long to,
-                       @FormParam("scope") @DefaultValue("generic") String scope,
-                       @FormParam("confirm") @DefaultValue("false") boolean confirm);
+    Response testRegex(@QueryParam("regex") String regex,
+                       @QueryParam("sample") String sample,
+                       @QueryParam("range") @DefaultValue("24h") String range,
+                       @QueryParam("from") Long from,
+                       @QueryParam("to") Long to,
+                       @QueryParam("scope") @DefaultValue("generic") String scope,
+                       @QueryParam("confirm") @DefaultValue("false") boolean confirm);
 
     /**
      * Admins only: adds (or replaces, by UEI) a rule in etc/syslog/{file}.syslog.xml, imports that file from

@@ -140,7 +140,9 @@ lighter means more events:
 
 ### Creating a definition
 
-Expand a row and click **Create definition**. The page that opens walks through four steps:
+Expand a row and click **Create definition**. The page that opens walks through four steps. For a full,
+step-by-step example (a firewall message with four parameters, ending with the triggered event and its alarm),
+see the **[definition guide](docs/definition-guide.md)**.
 
 ![The definition builder](docs/images/builder.png)
 
@@ -170,6 +172,45 @@ Expand a row and click **Create definition**. The page that opens walks through 
 Every step can also be copied or downloaded instead, for review or for a server where you don't want the plugin
 to make changes. Add the event definition before the Syslogd rule, so new events have a label and severity from
 the start. Syslogd uses the first rule that matches, so a rule in a file imported earlier wins.
+
+## Permissions: who can change definitions
+
+Looking is open to everyone; changing the server is for administrators only. Everyone who can see the report can
+also open the definition builder, test expressions, and copy or download the results. Saving an event definition
+or installing a Syslogd rule needs the OpenNMS **admin role (`ROLE_ADMIN`)**, the same role OpenNMS itself
+requires for its configuration screens.
+
+| In Syslog Insights Ex | Required role | Enforced by |
+|---|---|---|
+| View the report, export, open the builder, test, copy, download | `ROLE_USER` | OpenNMS |
+| **Add to Event Configuration** | `ROLE_ADMIN` | OpenNMS (Event Configuration API) |
+| **Install on this server** (Syslogd rule and reload) | `ROLE_ADMIN` | the plugin |
+
+For reference, this is how OpenNMS itself protects configuration changes (from the web application's security
+rules in Horizon 36 and Meridian 2026), and what we measured on a Horizon 36.0.6 server with test users holding
+each role:
+
+| OpenNMS role | What it may change |
+|---|---|
+| `ROLE_ADMIN` | Everything under **Admin** (`/admin/**`): poller, collection, provisioning, users and the other configuration pages. Writes to the Event Configuration (`/api/v2/eventconf`), data collection configuration, MIB compiler and `/rest/config` are **admin only**. A user with both `ROLE_ADMIN` and `ROLE_READONLY` is still treated as an admin. |
+| `ROLE_PROVISION` | Requisitions, foreign sources, discovery, SNMP and trap (Trapd) configuration. **Not** event definitions or Syslogd. |
+| `ROLE_FILESYSTEM_EDITOR` | The configuration file editor, which reads and writes files under `etc/` directly, including `syslogd-configuration.xml` and `etc/syslog/*.xml`. `ROLE_ADMIN` alone does *not* give this access. Grant it with care: it bypasses every check above. |
+| `ROLE_REST` | Write access to the generic REST endpoints for integrations (for example sending events), but **not** event definitions or the configuration pages. |
+| `ROLE_FLOW_MANAGER`, `ROLE_DEVICE_CONFIG_BACKUP`, `ROLE_REPORT_DESIGNER` | Only their own feature (flow classification, device config backup, reports). |
+| `ROLE_USER`, `ROLE_READONLY`, `ROLE_DASHBOARD`, `ROLE_MOBILE`, `ROLE_DELEGATE` | No configuration changes. |
+
+Measured on Horizon 36.0.6 with one test user per role combination:
+
+| Test user's roles | Open report / test | Add event definition | Install Syslogd rule | Admin pages | File editor |
+|---|---|---|---|---|---|
+| `ROLE_USER` | yes | refused | refused | refused | refused |
+| `ROLE_USER` + `ROLE_REST` | yes | refused | refused | refused | refused |
+| `ROLE_USER` + `ROLE_PROVISION` + `ROLE_REST` | yes | refused | refused | refused | refused |
+| `ROLE_USER` + `ROLE_FILESYSTEM_EDITOR` | yes | refused | refused | refused | **yes** |
+| `ROLE_USER` + `ROLE_ADMIN` | yes | **yes** | **yes** | **yes** | refused |
+| `ROLE_USER` + `ROLE_ADMIN` + `ROLE_READONLY` | yes | **yes** | **yes** | **yes** | refused |
+
+Roles are assigned per user under **Admin → Users and Groups → Users**.
 
 ## Supported versions
 

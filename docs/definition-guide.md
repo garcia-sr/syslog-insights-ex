@@ -1,0 +1,352 @@
+# Creating syslog definitions with Syslog Insights Ex
+
+This guide shows how to turn a noisy, generic syslog message into a proper OpenNMS event, with its own name,
+severity, useful details pulled out of the text and, if you want, an alarm. Everything happens on one page; you
+don't have to write XML or regular expressions yourself.
+
+- [The idea in one minute](#the-idea-in-one-minute)
+- [Who can do what](#who-can-do-what)
+- [Walkthrough: a firewall "access list denied" message](#walkthrough-a-firewall-access-list-denied-message)
+- [Every control on the page](#every-control-on-the-page)
+- [How the regular expression is built](#how-the-regular-expression-is-built)
+- [What changes on the server, and how to undo it](#what-changes-on-the-server-and-how-to-undo-it)
+- [Questions and problems](#questions-and-problems)
+
+## The idea in one minute
+
+When OpenNMS receives a syslog message, **Syslogd** looks through its list of rules. If no rule matches, the
+message becomes a *generic* event such as `uei.opennms.org/syslogd/local0/Notice`, with the text tucked inside.
+You can't easily alarm on it, filter it or tell one kind of message from another.
+
+To fix that you need two things, and the builder makes both:
+
+| Piece | What it is | What it does |
+|---|---|---|
+| **Syslogd rule** | A `<ueiMatch>` in a file under `etc/syslog/` | Recognizes the message with a *regular expression* (a text pattern), gives it its own event name (the **UEI**), and copies the interesting values (IP addresses, port numbers…) out of the text into named **parameters**. |
+| **Event definition** | An entry in OpenNMS' Event Configuration | Tells OpenNMS how to show that event: label, severity, log message, description, and optional **alarm data** that turns it into an alarm. |
+
+Think of it as a form letter: the rule says "letters that look like *this* are invoices, and the amount is in
+*this* spot"; the event definition says "show invoices in red with the amount in the subject line".
+
+## Who can do what
+
+Everyone who can open the report can use the builder to look, try and test. Changing the server needs the
+OpenNMS administrator role, exactly like every other configuration screen in OpenNMS:
+
+| Action in the builder | Needs |
+|---|---|
+| Open the builder, pick parts, see the regex and XML, **Test against stored messages**, **Copy**, **Download** | Any user who can see the report (`ROLE_USER`) |
+| **Add to Event Configuration** | `ROLE_ADMIN` (enforced by OpenNMS itself) |
+| **Install on this server** (Syslogd rule) | `ROLE_ADMIN` (enforced by the plugin) |
+
+Users without the admin role see those two buttons greyed out, and can download the files and hand them to an
+administrator instead. The [README](../README.md#permissions-who-can-change-definitions) has the full list of
+OpenNMS roles and what each one may change.
+
+## Walkthrough: a firewall "access list denied" message
+
+This example uses a Cisco access-list (ACL) log message, because it has a bit of everything: values worth keeping,
+values that change but don't matter, and fixed words.
+
+### Step 0: find the message and open the builder
+
+In the report, a row shows thousands of messages like this, from three firewalls:
+
+```
+list 101 denied tcp 10.102.30.147(9337) -> 172.130.99.69(3389), 1 packet
+```
+
+Read it as: *access list **101** **denied** a **tcp** connection from **10.102.30.147** port **9337** to
+**172.130.99.69** port **3389**; **1 packet** was dropped.*
+
+Expand the row and click **Create definition**.
+
+![The row expanded, with the Create definition button](images/guide/0-row.png)
+
+Note the **Process** field: `%SEC-6-IPACCESSLOGP`. Cisco puts its message type there (facility SEC, severity 6,
+mnemonic IPACCESSLOGP), and the builder uses it twice: to suggest the event name and to make the rule look only
+at this type of message.
+
+### Step 1: decide which parts change and which you want to keep
+
+The builder shows the message piece by piece and has already guessed which parts are variable (the boxes):
+
+![The builder's first guess: six numbers and addresses captured](images/guide/1-suggested.png)
+
+Its guess captures all six numbers and addresses. That works, but we can do better by asking for each part:
+*will this be different next time, and do I want it on the event?*
+
+| Part | Changes? | Want it on the event? | Choose | Why |
+|---|---|---|---|---|
+| `list` | no | – | **Exact text** | Always the same word. |
+| `101` | yes (other ACLs: 110, 120…) | yes, to know which rule fired | **Parameter** `aclNumber` | Useful in the log message and to group alarms per ACL. |
+| `denied` | no | – | **Exact text** | This is the whole point: we want *denied*, not *permitted*. Keeping it exact means "permitted" messages will **not** get this event. |
+| `tcp` | yes (udp, icmp…) | not really | **Any value** | We want to catch every protocol, but don't need it as a parameter. |
+| `10.102.30.147` | yes | yes | **Parameter** `sourceIp` | Who tried to connect. |
+| `9337` | yes, random every time | no | **Any value** | The source port is picked at random by the sender; storing it adds nothing and would make every alarm unique. |
+| `172.130.99.69` | yes | yes | **Parameter** `destinationIp` | What they tried to reach. |
+| `3389` | yes | yes | **Parameter** `destinationPort` | Which service (3389 is Remote Desktop, 22 is SSH…). |
+| `1 packet` | yes: also "14 packets" | no | **Any value**, matches **Anything to the end** | Cisco writes "1 packet" but "14 packets" (plural). Matching *anything to the end* handles both and anything Cisco adds later. |
+
+To make a change, click the part, then pick **Exact text**, **Any value** or **Parameter** under the message.
+For a parameter, type its name. After the changes it looks like this:
+
+![After the changes: four parameters, two "any value" parts, the end matched as one piece](images/guide/2-parts.png)
+
+The small numbers 1 to 4 on the boxes are the parameter numbers, and the table underneath lists them with the
+value each one has in this example message. The greyed-out "packet" is covered by *anything to the end*.
+
+> **Naming tips:** start with a letter, use letters and digits (`destinationPort`, not `destination port`), and
+> don't reuse names Syslogd already sets on every event (`process`, `severity`, `hostname`, `timestamp`,
+> `syslogmessage` and a few others; the builder warns you).
+
+### Step 2: check the regular expression and test it
+
+The builder writes the regular expression for you:
+
+```
+^list (\d+) denied [A-Za-z]+ (\d{1,3}(?:\.\d{1,3}){3})\(\d+\) -> (\d{1,3}(?:\.\d{1,3}){3})\((\d+)\), .*$
+```
+
+It looks scary, but it is just the message with each box replaced by a small pattern. Read it left to right:
+
+| Piece of the regex | Means | From |
+|---|---|---|
+| `^` | the message starts here | (always added) |
+| `list ` | the exact word "list" and a space | Exact text |
+| `(\d+)` | one or more digits, **kept as parameter 1** | `101` → `aclNumber` |
+| ` denied ` | the exact word "denied" | Exact text |
+| `[A-Za-z]+` | one or more letters, not kept | `tcp` → Any value |
+| `(\d{1,3}(?:\.\d{1,3}){3})` | an IPv4 address (four groups of 1–3 digits with dots), **kept as parameter 2** | `sourceIp` |
+| `\(\d+\)` | digits in brackets, not kept (the `\(` means a real bracket) | `(9337)` → Any value |
+| ` -> ` | the exact arrow | Exact text |
+| `(\d{1,3}(?:\.\d{1,3}){3})` | an IPv4 address, **parameter 3** | `destinationIp` |
+| `\((\d+)\)` | digits in brackets, **parameter 4** | `destinationPort` |
+| `, .*` | a comma, a space, then anything | Anything to the end |
+| `$` | the message ends here | (always added) |
+
+Round brackets `( … )` are what make a parameter: the first pair is parameter 1, the second is parameter 2, and
+so on. `(?: … )` is a bracket that groups without keeping anything.
+
+**Only messages from process `%SEC-6-IPACCESSLOGP`** is ticked, so the rule is skipped for every other kind of
+message (it adds a `process-match`). That keeps Syslogd fast and avoids surprises.
+
+Now click **Test against stored messages**:
+
+![Test results: every message in the row matches, plus the plural "packets" variants; fast](images/guide/3-regex.png)
+
+How to read the results:
+
+- **This row: 425 of 425 match.** Every message the row stands for is recognized. If some didn't match, they'd be
+  listed under *Messages in this row that do not match*, so you can see what's different and loosen that part.
+- **Other messages: also matches 12 others.** These are `list 110 denied udp … 14 packets`: different ACL,
+  protocol and packet count, which is exactly what we wanted to catch. Always read this list: if something you
+  *don't* want shows up, make a part stricter (for example switch it back to Exact text). The `permitted`
+  messages are not in the list, because `denied` is exact text.
+- **Speed: 0.9 µs per message.** Syslogd has to check every incoming message against every rule, so this
+  matters on a busy system. Anything under 1 ms is fine; this is a thousand times faster than that.
+- **Matching messages** shows what each parameter would contain. A quick way to spot a wrong boundary (for
+  example a parameter that swallowed a comma).
+
+### Step 3: the event definition
+
+![Event definition with an alarm](images/guide/4-event.png)
+
+| Field | Value used | Why |
+|---|---|---|
+| **UEI** | `uei.opennms.org/syslog/custom/sec/IPACCESSLOGP` | The unique name of the event. Suggested from the Cisco mnemonic; any name under `uei.opennms.org/` works, as long as it's unique. |
+| **Event label** | `Access list denied a connection` | The short title in event lists and on the Event Configuration page. |
+| **Severity** | `Warning` | Suggested from the syslog severity (Notice → Normal), raised because a denied connection deserves attention. |
+| **Log message** | `ACL %parm[aclNumber]% denied %parm[sourceIp]% to %parm[destinationIp]% port %parm[destinationPort]%` | The one-line text people read. `%parm[name]%` is replaced by the parameter, so an event reads *ACL 110 denied 10.104.7.21 to 172.16.3.9 port 161*. |
+| **Description** | the default | Longer text on the event details page; the default shows the device and the full original message. |
+| **Raise an alarm** | on, **Problem** | Creates an alarm others can see, acknowledge and get notified about. |
+| **Reduction key** | `%uei%:%dpname%:%nodeid%:%parm[aclNumber]%:%parm[destinationIp]%:%parm[destinationPort]%` | Decides which events share one alarm. With this key, repeated attacks on the *same* firewall, ACL, target and port all count up on one alarm, while a different target or port gets its own alarm. The source IP is left out on purpose: an attacker who changes source address would otherwise create a flood of alarms. |
+| **Auto-clean** | off | When on, the alarm keeps only its most recent event. |
+
+Click **Add to Event Configuration**. The definition is saved in the event source **SyslogInsightsEx** (created
+the first time) and OpenNMS starts using it immediately. It also shows up on the **Event Configuration** page.
+Saving again with the same UEI updates the definition instead of creating a copy.
+
+![Saved](images/guide/5-event-saved.png)
+
+### Step 4: install the Syslogd rule
+
+![The Syslogd rule, installed](images/guide/6-rule.png)
+
+The box shows the rule exactly as it will be written. Each `<parameter-assignment>` connects a bracket number in
+the regex to a parameter name: group 1 → `aclNumber`, group 2 → `sourceIp`, and so on.
+
+Leave **Rule file** as `SyslogInsightsEx` (or choose a name per vendor, such as `CiscoFirewall`) and click
+**Install on this server**. The plugin writes the rule, adds the file to Syslogd's configuration if it isn't
+there yet, keeps a backup of what it changed, and reloads Syslogd. *Syslogd reloaded its configuration* means
+it's live, usually within a second.
+
+### The result
+
+The next matching message arrives as its own event:
+
+| | Before | After |
+|---|---|---|
+| UEI | `uei.opennms.org/syslogd/local0/Notice` | `uei.opennms.org/syslog/custom/sec/IPACCESSLOGP` |
+| Log message | *(generic text)* | ACL 110 denied 10.104.7.21 to 172.16.3.9 port 161 |
+| Severity | Normal | Warning |
+| Parameters | only the raw message | `aclNumber`=110, `sourceIp`=10.104.7.21, `destinationIp`=172.16.3.9, `destinationPort`=161 (plus what Syslogd always adds) |
+| Alarm | – | one alarm per firewall + ACL + target + port, counting repeats |
+
+A `permitted` message still arrives as a generic event, because the rule requires the word `denied`.
+
+Here is what that looks like in OpenNMS after four "denied" messages from different attackers, all aimed at
+172.16.3.9 port 161. (In these screenshots the **Node** column is empty and the description says *Unknown*,
+because the test messages came from an address that isn't a node in OpenNMS. Messages from your provisioned
+devices show the node's name there.)
+
+**The events** (*Events* page, filtered on the new UEI). Each message is now a Warning event with its own UEI and
+a readable log message built from the four parameters. Every row points to the same **Alarm ID**:
+
+![Four triggered events in the event list](images/guide/7-event-list.png)
+
+**One event in detail.** The **Log Message** reads like a sentence; the **Description** keeps the original syslog
+text for reference:
+
+![Event details](images/guide/8-event-detail.png)
+
+**The alarm** (*Alarms* page). Four events, but only **one** alarm with **Count 4**, because they share the
+reduction key (same UEI, same device, ACL 110, target 172.16.3.9, port 161). The log message shows the latest
+attacker:
+
+![One alarm with count 4](images/guide/9-alarm-list.png)
+
+**The alarm in detail.** The **Reduction Key** shows the values that made these events one alarm, and **Related
+Events** lists all four. From here the alarm can be acknowledged, escalated or cleared, and it can drive
+notifications like any other OpenNMS alarm. An attack on a different target or port would open a second alarm;
+another attacker hitting the same target only raises the count:
+
+![Alarm details with the four related events](images/guide/10-alarm-detail.png)
+
+## Every control on the page
+
+### Top
+
+| Control | What it does |
+|---|---|
+| **Back to the report** | Returns to the report, where you left it. Nothing is saved by leaving. |
+
+### 1. Pick the parts that change
+
+| Control | What it does |
+|---|---|
+| **The message** | The row's example message, split into parts. Plain text (spaces, brackets, commas) is always matched exactly. Words and recognized values are clickable. |
+| **Part styles** | Underlined: exact text. Dashed box: any value. Blue box with a number: parameter. |
+| **Exact text** | The part must appear exactly like this. |
+| **Any value** | The part may differ from message to message; it is matched but not stored. |
+| **Parameter** | The part may differ and is stored on the event under a name. |
+| **Parameter name** | The name for the stored value. Letters, digits, `_ . -`, starting with a letter. |
+| **Matches** | What the part may look like. **Suggested** uses the narrowest pattern for what was recognized (IP address, interface, MAC address, number, date/time, hex value, unique ID, word). **Number**: digits only. **Text without spaces**: any run of characters up to the next space. **Anything to the end**: this part and everything after it, as one value. **Custom regex**: your own pattern for just this part. |
+| **Regex** | The pattern this part contributes. |
+| **Parameters table** | Every parameter in order (1, 2, …) with its name (editable here too), its value in the example, and its pattern. |
+
+What the builder recognizes on its own: IPv4 and IPv6 addresses (a port or prefix after the address becomes a
+separate number), interface names (Cisco `GigabitEthernet1/0/1`, `Gi1/0/1`, Juniper `ge-0/0/0.0`, Linux `eth0`
+and more), MAC addresses in all three common formats, numbers, dates and times in syslog and ISO formats, hex
+values and unique IDs. Timestamps start as *Any value*, everything else as a parameter; names are guessed from
+the word before the value (`port 22` → `port`).
+
+### 2. Check the regular expression
+
+| Control | What it does |
+|---|---|
+| **The expression** + **Copy** | The full regular expression, as Syslogd will use it. |
+| **Edit by hand** | Lets you type the expression yourself, plus the parameter names for groups 1, 2, … separated by commas. Part choices above no longer apply while this is ticked. |
+| **Only messages from process …** | Adds a `process-match` so the rule only applies to messages with this process name. Recommended; shown only when the message has one. |
+| **Test against stored messages** | Runs the expression against the messages of the current report (same time range and event type) the way Syslogd does, and shows: how many in this row match; what else it matches; average and slowest time per message; sample matches with each parameter's value; messages in the row that don't match. An expression that takes over 50 ms on one message is stopped and reported as too slow. |
+
+### 3. Event definition
+
+| Control | What it does |
+|---|---|
+| **UEI** | The event's unique name. Must start with `uei.opennms.org/`. |
+| **Event label** | Short title. |
+| **Severity** | Indeterminate, Cleared, Normal, Warning, Minor, Major or Critical. Suggested from the syslog severity the same way OpenNMS' own syslog events do. |
+| **Log message** | One-line text; `%parm[name]%` inserts a parameter. Filled in from your choices until you edit it. |
+| **Description** | Longer text for the event details page. OpenNMS placeholders such as `%nodelabel%` and `%interface%` work here. |
+| **Raise an alarm** | Adds alarm data to the event. |
+| **Alarm type** | **Problem**: raises an alarm that a resolution event can clear. **Resolution**: clears a problem alarm (enter the problem's UEI; the clear key is filled in). **Problem without resolution**: an alarm only a person clears. |
+| **Reduction key** | Events with the same key update one alarm instead of creating new ones. Suggested from the UEI, device, node, interface and your parameters; remove parts to group more, add parts to separate more. |
+| **Clear key** (resolution only) | Must equal the reduction key of the problem alarm it clears. |
+| **Auto-clean** | Keeps only the latest event on the alarm. |
+| **Event XML** | The definition as XML, for review. |
+| **Event source** | Which event source (group of definitions) to save it in. Created if it doesn't exist. |
+| **Add to Event Configuration** | Saves the definition through OpenNMS' Event Configuration API. Admins only. |
+| **Copy** / **Download** | The XML, to review or to upload elsewhere (the download is a complete events file that the Event Configuration page can upload). |
+
+### 4. Syslogd rule
+
+| Control | What it does |
+|---|---|
+| **Rule preview** | The `<ueiMatch>` exactly as it will be saved. |
+| **Rule file** | The file under `etc/syslog/` (without `.syslog.xml`). Suggestions list the files Syslog Insights Ex manages. Files that ship with OpenNMS or were written by hand can't be chosen. |
+| **Install on this server** | Saves the rule, makes Syslogd load the file, backs up what changed and reloads Syslogd. Admins only. |
+| **Copy** / **Download** | The rule, or a complete rule file, for review or to install by hand (the steps are shown under the buttons). |
+
+## How the regular expression is built
+
+Syslogd checks every incoming message against every rule, so a careless pattern can slow the whole system. The
+builder follows Syslogd's own advice and a few more rules:
+
+1. **Anchored at both ends** with `^` and `$`, so a message that doesn't start right is rejected at once.
+2. **Fixed text is copied exactly**, with characters that have a special meaning in patterns escaped (`(` becomes
+   `\(`, `.` becomes `\.`). Several spaces in a row become ` +` (one or more spaces).
+3. **Each variable part only allows the characters it can contain**: `\d+` for a number, an exact IP-address
+   shape, a MAC-address shape, `[A-Za-z]+` for a word of letters. A narrow pattern stops at the right place by
+   itself, so the computer never has to go back and try again.
+4. **No lazy wildcards in the middle.** Hand-written rules often use `(.*?)`, which forces Syslogd to try every
+   possible length. The only wildcard the builder uses is *anything to the end*, right before `$`, where there is
+   nothing left to try.
+5. **Optional process match**, so the pattern isn't even tried on unrelated messages.
+
+The test measures the result on your own data, so you don't have to take this on trust.
+
+## What changes on the server, and how to undo it
+
+| Button | Changes |
+|---|---|
+| **Add to Event Configuration** | One event definition in the event source you named, stored in the OpenNMS database. |
+| **Install on this server** | `etc/syslog/<file>.syslog.xml` (created or updated), one `<import-file>` line in `etc/syslogd-configuration.xml` (only the first time), and a Syslogd reload. Before each change, the old files are copied to `etc/syslog-insights-ex-backups/<date-time>/`. |
+
+To undo:
+
+- **Event definition:** on the **Event Configuration** page, disable or delete the definition (or the whole
+  `SyslogInsightsEx` source).
+- **Syslogd rule:** remove the `<ueiMatch>` from `etc/syslog/<file>.syslog.xml` (or copy a backup back), or remove
+  the `<import-file>` line to drop the whole file, then reload Syslogd:
+  `/opt/opennms/bin/send-event.pl -p 'daemonName Syslogd' uei.opennms.org/internal/reloadDaemonConfig`
+
+The plugin only ever edits rule files it created (they start with a "Managed by Syslog Insights Ex" comment).
+Keep that comment if you edit such a file by hand.
+
+## Questions and problems
+
+**The test says some messages in the row don't match.** Look at the listed messages and compare them with the
+example: usually a part you set to *Exact text* differs (another word, an extra space), or a value has another
+shape (a hostname where you expected an IP address). Set that part to *Any value* or *Parameter*, or choose
+*Text without spaces* under **Matches**.
+
+**It matches messages I don't want.** Make a part stricter: set a word back to *Exact text*, or tick *Only
+messages from process*.
+
+**The buttons to add or install are grey.** Your user doesn't have `ROLE_ADMIN`. Use **Download** and send the
+files to an administrator.
+
+**I installed the rule, but messages still arrive as generic events.** Check that the success message said
+*Syslogd reloaded its configuration*. Syslogd uses the **first** rule that matches, and rule files are read in
+the order they're listed in `syslogd-configuration.xml`; a broader rule in an earlier file can win. Also check
+that newly arriving messages look like the ones you tested.
+
+**The new events show "no matching configuration" text.** The event definition is missing: add it in step 3.
+Add the definition before the rule so new events look right from the start.
+
+**What are the `group1`, `group2` … parameters on the new events?** Syslogd stores every captured value under
+its number as well as under your name. You can ignore them.
+
+**Can I use this on Meridian 2025 or Horizon 35?** No. Those versions keep event definitions in files and have no
+Event Configuration API. Use the original Syslog Insights there and copy the generated XML by hand.

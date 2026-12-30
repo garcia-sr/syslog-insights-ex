@@ -84,7 +84,7 @@ const FORM = 'application/x-www-form-urlencoded'
 
 export const getDefinitionInfo = () => getJson('/definition/info')
 export const getTokens = (message) => getJson('/definition/tokens', { message })
-export const testRegex = (fields) => send(`${base}/definition/test`, { method: 'POST', body: form(fields), type: FORM })
+export const testRegex = (fields) => getJson('/definition/test', fields)
 export const installSyslogRule = (fields) => send(`${base}/definition/syslog`, { method: 'POST', body: form(fields), type: FORM })
 
 // OpenNMS' own Event Configuration API (Horizon 36+, Meridian 2026+). It checks the user's permissions itself.

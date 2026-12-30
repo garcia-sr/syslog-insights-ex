@@ -33,8 +33,8 @@ public class SyslogInsightsRestServiceImpl implements SyslogInsightsRestService 
     private static final int MAX_LIMIT = 1000;
     private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    /** Roles allowed to change the Syslogd configuration (OpenNMS' Spring Security names, with and without prefix). */
-    private static final List<String> ADMIN_ROLES = List.of("ROLE_ADMIN", "ADMIN");
+    /** The OpenNMS role allowed to change the Syslogd configuration, as for every other configuration change. */
+    private static final String ADMIN_ROLE = "ROLE_ADMIN";
 
     private final ReportService service;
     private final String version;
@@ -202,7 +202,7 @@ public class SyslogInsightsRestServiceImpl implements SyslogInsightsRestService 
     }
 
     private static boolean isAdmin(SecurityContext security) {
-        return security != null && ADMIN_ROLES.stream().anyMatch(security::isUserInRole);
+        return security != null && security.isUserInRole(ADMIN_ROLE);
     }
 
     private static String trim(String s) {
