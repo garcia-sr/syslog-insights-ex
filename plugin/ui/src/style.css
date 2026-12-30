@@ -437,3 +437,19 @@
 .sx-x:hover { color: var(--sx-sev-critical); border-color: color-mix(in srgb, var(--sx-sev-critical) 40%, transparent); background: color-mix(in srgb, var(--sx-sev-critical) 6%, var(--sx-surface)); }
 .sx-x:focus-visible { outline: 2px solid var(--sx-primary); outline-offset: 1px; }
 .sx-live .rp sup, .sx-msg .part sup { user-select: none; }
+
+/* Dark mode: lift the preview above the page instead of sinking it into a darker well */
+.open-dark .sx .sx-live {
+  background: color-mix(in srgb, white 7%, var(--sx-surface));
+  border-color: color-mix(in srgb, white 22%, var(--sx-surface));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.open-dark .sx .sx-live-head { background: color-mix(in srgb, white 11%, var(--sx-surface)); border-bottom-color: color-mix(in srgb, white 22%, var(--sx-surface)); color: var(--sx-text); }
+.open-dark .sx .sx-live .rp.literal, .open-dark .sx .sx-live .rp.anchor { color: color-mix(in srgb, var(--sx-text) 75%, transparent); }
+.open-dark .sx .sx-live .rp.match { background: color-mix(in srgb, white 10%, var(--sx-surface)); outline-color: color-mix(in srgb, white 35%, transparent); }
+.open-dark .sx .sx-live .rp.capture { background: color-mix(in srgb, var(--sx-primary) 28%, var(--sx-surface)); }
+
+/* note about parameter names under the parameters table */
+.sx .sx-name-note { margin: 0.5rem 0 0; font-size: 0.75rem; color: var(--sx-text-2); max-width: 60rem; }
+.sx .sx-name-note { line-height: 1.6; }
+.sx .sx-name-note code { white-space: nowrap; padding: 0 0.25rem; }

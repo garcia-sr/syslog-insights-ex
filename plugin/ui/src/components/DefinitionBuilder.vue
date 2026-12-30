@@ -123,6 +123,13 @@
         </table>
         <p v-else class="hint small">No parameters yet: the event will carry only what Syslogd adds itself (the message text, process, severity and so on).</p>
         <ul v-if="nameProblems.length" class="sx-problems"><li v-for="n in nameProblems" :key="n">{{ n }}</li></ul>
+        <p v-if="captureList.length" class="sx-name-note">
+          <strong>About names:</strong> pick names that say what the value is, so you and your team recognize them
+          later in log messages, alarms and notifications (<code>destinationPort</code>, not <code>value2</code>).
+          A name only has to be unique within this definition: each event carries the parameters of the one rule
+          that matched it, so reusing a name such as <code>sourceIp</code> in another definition is safe.
+          Syslogd's own names (<code>hostname</code>, <code>process</code>, <code>group1</code>, …) are taken.
+        </p>
       </section>
 
       <!-- 2. regex -->

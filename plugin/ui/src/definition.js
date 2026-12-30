@@ -6,7 +6,10 @@
 
 /** Parameters Syslogd sets on every event itself (keep in sync with MessageTokenizer.RESERVED). */
 export const RESERVED = ['syslogmessage', 'severity', 'timestamp', 'process', 'processid', 'service', 'hostname',
-  'day', 'month', 'year', 'hour', 'minute', 'second', 'millisecond', 'timezone']
+  'messageid', 'rawsyslogmessage', 'day', 'month', 'year', 'hour', 'minute', 'second', 'millisecond', 'timezone']
+
+/** Syslogd also adds group1, group2, … for every capture group, so those names are taken too. */
+export const isReserved = (name) => RESERVED.includes(name.toLowerCase()) || /^group\d+$/i.test(name)
 
 export const PARAM_NAME = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/
 export const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
@@ -111,7 +114,7 @@ export function checkNames(parts) {
     const name = (p.name || '').trim()
     if (!PARAM_NAME.test(name)) {
       problems.push(`“${name || '(empty)'}” is not a valid parameter name: start with a letter, then letters, digits, _ . -`)
-    } else if (RESERVED.includes(name.toLowerCase())) {
+    } else if (isReserved(name)) {
       problems.push(`“${name}” is a parameter Syslogd sets itself; choose another name.`)
     } else if (seen.has(name.toLowerCase())) {
       problems.push(`“${name}” is used twice.`)

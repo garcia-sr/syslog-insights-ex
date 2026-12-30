@@ -100,9 +100,29 @@ it in step 2). The table at the bottom lists the parameters with the value each 
 the **×** at the end of a row removes that parameter (the part becomes *Any value*: still matched, no longer
 saved). The greyed-out "packet" is covered by *anything to the end*.
 
-> **Naming tips:** start with a letter, use letters and digits (`destinationPort`, not `destination port`), and
-> don't reuse names Syslogd already sets on every event (`process`, `severity`, `hostname`, `timestamp`,
-> `syslogmessage` and a few others; the builder warns you).
+#### Choosing parameter names
+
+Parameter names are for people: they show up when you write the log message (`%parm[destinationPort]%`), the
+alarm's reduction key, notification text and the event details. Pick names that say what the value is and that
+you and your team will recognize months from now: `destinationPort` rather than `value2`, `f5PoolName` rather
+than `name`.
+
+- **Rules:** start with a letter, then letters, digits, `_`, `.` or `-` (`destinationPort`, not
+  `destination port`). Each name may appear only once in a definition.
+- **Names Syslogd already uses are taken:** `process`, `severity`, `hostname`, `timestamp`, `syslogmessage`,
+  `service`, `messageid`, `group1`, `group2` (and every other `group` + number) and a few more. Syslogd puts
+  those on every event itself, so a parameter with the same name would appear twice. The builder warns you and
+  the server refuses the rule.
+- **Reusing a name in a different definition is safe.** Parameters are stored with each single event, not in a
+  shared table. Syslogd tries its rules in order and stops at the first one that matches, so an event only ever
+  carries the parameters of that one rule. If two definitions both have a parameter called `f5Tunable`, each
+  event gets the value from its own message, and each event definition only reads its own events. The
+  reduction keys the builder suggests start with `%uei%`, so alarms from different definitions never merge
+  either.
+- **Reuse a name only when it means the same thing.** Using `sourceIp` for the source address in every
+  firewall definition makes them easier to read side by side. Using one name for different things in different
+  definitions (say `value` for a port in one and a user name in another) causes no error, but it confuses the
+  people reading alarms and writing notifications.
 
 ### Step 2: check the regular expression and test it
 
@@ -247,11 +267,12 @@ another attacker hitting the same target only raises the count:
 | **Exact text** | The part must appear exactly like this. |
 | **Any value** | The part may differ from message to message; it is matched but not stored. |
 | **Parameter** | The part may differ and is stored on the event under a name. |
-| **Parameter name** | The name for the stored value. Letters, digits, `_ . -`, starting with a letter. |
+| **Parameter name** | The name for the stored value. Letters, digits, `_ . -`, starting with a letter; unique within this definition, and not one of Syslogd's own names. Reusing it in another definition is fine (see [Choosing parameter names](#choosing-parameter-names)). |
 | **Matches** | What the part may look like. **Suggested** uses the narrowest pattern for what was recognized (IP address, interface, MAC address, number, date/time, hex value, unique ID, word). **Number**: digits only. **Text without spaces**: any run of characters up to the next space. **Anything to the end**: this part and everything after it, as one value. **Custom regex**: your own pattern for just this part. |
 | **Regex** | The pattern this part contributes. |
 | **Regular expression** (under the message) | The whole expression, updated with every change. Pieces are shaded like their parts (blue with a number: parameter; dashed: any value; grey: exact text) and the selected part is outlined. Click a shaded piece to select its part. **Copy** copies the expression. |
 | **Parameters table** | Every parameter in order (1, 2, …) with its name (editable here too), its value in the example, and its pattern. |
+| **About names** (note under the table) | A reminder of the naming advice above. |
 | **×** (end of a parameter row) | Removes the parameter: the part is still matched as *Any value*, but no longer saved on the event. Click the part and choose *Exact text* if it should be fixed instead. |
 
 What the builder recognizes on its own: IPv4 and IPv6 addresses (a port or prefix after the address becomes a

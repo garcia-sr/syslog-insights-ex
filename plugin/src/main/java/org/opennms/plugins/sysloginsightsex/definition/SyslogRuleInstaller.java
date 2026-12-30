@@ -201,7 +201,7 @@ public class SyslogRuleInstaller {
             if (name == null || !PARAM_NAME.matcher(name).matches()) {
                 throw new IllegalArgumentException("Parameter name '" + name + "' is not valid: start with a letter; use letters, digits, _ . -");
             }
-            if (MessageTokenizer.RESERVED.contains(name.toLowerCase(Locale.ROOT))) {
+            if (MessageTokenizer.isReserved(name)) {
                 throw new IllegalArgumentException("'" + name + "' is a parameter Syslogd sets itself; choose another name.");
             }
             if (!seen.add(name.toLowerCase(Locale.ROOT))) {

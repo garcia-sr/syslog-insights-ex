@@ -75,6 +75,10 @@ class SyslogRuleInstallerTest {
         assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a)(b)$", "one")));
         assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a$", "one")));
         assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a)$", "process")));
+        // Syslogd adds group1, group2, ... and messageid itself
+        assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a)$", "group2")));
+        assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a)$", "GROUP1")));
+        assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a)$", "messageId")));
         assertThrows(IllegalArgumentException.class, () -> installer.install(rule("not-a-uei", "^(a)$", "one")));
     }
 }
