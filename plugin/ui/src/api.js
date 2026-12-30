@@ -98,13 +98,16 @@ export async function findEventDefinitions(uei) {
 }
 
 /**
- * Adds the event definition to the named source, creating the source if needed; a definition with the
- * same UEI in that source is replaced instead of duplicated.
- * @returns {{ sourceId: number, sourceCreated: boolean, replaced: boolean }}
+ * Appends the event definition to the named source, creating the source if it does not exist yet.
+ *
+ * Append-only on purpose: this never updates, replaces or deletes an existing definition or source (no PUT,
+ * no DELETE, no whole-source upload). If the source already has the same UEI, a second copy is added; editing
+ * and deleting are left to the user, in OpenNMS' own Event Configuration page.
+ * @returns {{ sourceId: number, sourceName: string, sourceCreated: boolean }}
  */
-export async function saveEventDefinition(sourceName, uei, eventXml) {
-  const sources = await send(`${eventconf}/sources/names-and-ids`)
-  let source = (sources || []).find((s) => s.name === sourceName)
+export async function saveEventDefinition(sourceName, eventXml) {
+  const sources = await listEventSources()
+  let source = sources.find((s) => s.name === sourceName)
   let sourceCreated = false
   if (!source) {
     source = await send(`${eventconf}/sources/eventConfSource`, {
@@ -114,18 +117,32 @@ export async function saveEventDefinition(sourceName, uei, eventXml) {
     })
     sourceCreated = true
   }
-  const page = await send(`${eventconf}/filter/${source.id}/events?${query({ offset: 0, limit: 1000, totalRecords: 0 })}`)
-  const existing = (page?.eventConfSourceList || []).find((e) => e.uei === uei)
-  if (existing) {
-    await send(`${eventconf}/sources/${source.id}/events/${existing.id}`, {
-      method: 'PUT',
-      type: 'application/xml',
-      body: `<eventEdit><enabled>true</enabled>${eventXml}</eventEdit>`
-    })
-  } else {
-    await send(`${eventconf}/sources/${source.id}/events`, { method: 'POST', type: 'application/xml', body: eventXml })
-  }
-  return { sourceId: source.id, sourceCreated, replaced: !!existing }
+  await send(`${eventconf}/sources/${source.id}/events`, { method: 'POST', type: 'application/xml', body: eventXml })
+  return { sourceId: source.id, sourceName, sourceCreated }
 }
 
-export const eventConfigUrl = () => `${contextPath}/ui/#/event-config`
+export const eventConfigUrl = (sourceId) => `${contextPath}/ui/#/event-config${sourceId ? `/${encodeURIComponent(sourceId)}` : ''}`
+
+/** All event sources, [{ id, name }]: one small query (names and ids only). */
+export async function listEventSources() {
+  const r = await send(`${eventconf}/sources/names-and-ids`)
+  return Array.isArray(r) ? r : []
+}
+
+/** Event definitions whose UEI contains the text (the API matches part of the UEI), at most `limit`. */
+export async function searchEventDefinitions(text, limit = 25) {
+  const r = await send(`${eventconf}/filter?${query({ uei: text, offset: 0, limit })}`)
+  return Array.isArray(r) ? r : (r?.eventConfSourceList || [])
+}
+
+/** The alarm data of a stored definition's XML: { reductionKey, alarmType } or null. */
+export function alarmDataOf(xmlContent) {
+  try {
+    const doc = new DOMParser().parseFromString(xmlContent || '', 'application/xml')
+    const a = doc.getElementsByTagNameNS('*', 'alarm-data')[0]
+    if (!a) return null
+    return { reductionKey: a.getAttribute('reduction-key') || '', alarmType: Number(a.getAttribute('alarm-type')) || null }
+  } catch (e) {
+    return null
+  }
+}

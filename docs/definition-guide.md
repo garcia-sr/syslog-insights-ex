@@ -219,9 +219,35 @@ How to read the results:
 | **Reduction key** | `%uei%:%dpname%:%nodeid%:%parm[aclNumber]%:%parm[destinationIp]%:%parm[destinationPort]%` | Decides which events share one alarm. With this key, repeated attacks on the *same* firewall, ACL, target and port all count up on one alarm, while a different target or port gets its own alarm. The source IP is left out on purpose: an attacker who changes source address would otherwise create a flood of alarms. |
 | **Auto-clean** | off | When on, the alarm keeps only its most recent event. |
 
-Click **Add to Event Configuration**. The definition is saved in the event source **SyslogInsightsEx** (created
-the first time) and OpenNMS starts using it immediately. It also shows up on the **Event Configuration** page.
-Saving again with the same UEI updates the definition instead of creating a copy.
+**If your event is a resolution** (say, an "interface up" message that should clear an "interface down"
+alarm), choose **Resolution** as the alarm type and start typing the problem's UEI. The builder searches the
+Event Configuration as you type and suggests definitions that raise a problem alarm. Pick one and its reduction
+key is copied into the **Clear key**, with `%uei%` written out as the problem's UEI, which is exactly what a
+clear key needs. The **?** next to the clear key shows a worked example. The builder also checks the
+parameters: in the screenshot below, the problem's key uses `%parm[ifName]%`, but this firewall message has no
+parameter called `ifName`, so the orange note warns that this resolution could never clear that alarm.
+
+![A resolution: the problem UEI found in the Event Configuration, its reduction key copied into the clear key, the example opened with the ?, and a warning about a missing parameter](images/guide/5b-resolution.png)
+
+Pick the **Event source**: the list shows the sources already in OpenNMS, your own first, then the ones that ship
+with OpenNMS. **SyslogInsightsEx** is chosen if it exists; choose **New source…** and type a name to start a new
+one. Keeping your definitions in a source of your own makes them easy to find and keeps them apart from OpenNMS'
+own events. (The list is one small query when the builder opens.)
+
+Click **Add to Event Configuration**. In the Basic layout a short confirmation appears first:
+
+![Add this event definition? The confirmation, with a link to check the Event Configuration first](images/guide/5a-add-dialog.png)
+
+It says plainly what will happen. **The builder only ever adds.** It never changes or deletes anything already in
+the Event Configuration, and it does not check for duplicates: if the UEI is already defined, in this source or
+another, you get one more copy. OpenNMS allows that (there can be good reasons for it) and uses the first copy in
+source order. **Check in Event Configuration** opens that source in a new tab so you can look first; the builder
+stays as it is. In the Advanced layout the same information is a small note under the button instead.
+
+After the add, OpenNMS uses the definition immediately. The **Open Event Configuration in a new tab** link shows
+it in its source. If the UEI now exists more than once, the message says how many copies there are and where.
+Right after an add, the button stays disabled until you change something, so a second click can't add a copy by
+accident. Editing or deleting definitions is always done on the Event Configuration page.
 
 ![Saved](images/guide/5-event-saved.png)
 
@@ -336,13 +362,16 @@ the word before the value (`port 22` → `port`).
 | **Log message** | One-line text; `%parm[name]%` inserts a parameter. Filled in from your choices until you edit it. |
 | **Description** | Longer text for the event details page. OpenNMS placeholders such as `%nodelabel%` and `%interface%` work here. |
 | **Raise an alarm** | Adds alarm data to the event. |
-| **Alarm type** | **Problem**: raises an alarm that a resolution event can clear. **Resolution**: clears a problem alarm (enter the problem's UEI; the clear key is filled in). **Problem without resolution**: an alarm only a person clears. |
+| **Alarm type** | **Problem**: raises an alarm that a resolution event can clear. **Resolution**: clears a problem alarm. **Problem without resolution**: an alarm only a person clears. |
+| **UEI of the problem event this clears** (resolution only) | Type part of the problem's UEI: matching definitions that raise a problem alarm are suggested from the Event Configuration. When the UEI is found, its reduction key is copied into the clear key (a green note says from which source). If it isn't found, the clear key is built from this event's own reduction key. |
 | **Reduction key** | Events with the same key update one alarm instead of creating new ones. Suggested from the UEI, device, node, interface and your parameters; remove parts to group more, add parts to separate more. |
-| **Clear key** (resolution only) | Must equal the reduction key of the problem alarm it clears. |
+| **Clear key** (resolution only) | Must equal the reduction key of the problem alarm it clears. Filled in from the problem event; **Fill in from the problem event** restores it after you edited it. If the key uses a `%parm[name]%` that this definition doesn't capture, an orange warning says so: the keys could never be equal. |
+| **?** (next to the clear key) | Shows a worked example: an interface-down problem and its interface-up resolution, and why the parameter names must match in both. |
 | **Auto-clean** | Keeps only the latest event on the alarm. |
 | **Event XML** | The definition as XML, for review. |
-| **Event source** | Which event source (group of definitions) to save it in. Created if it doesn't exist. |
-| **Add to Event Configuration** | Saves the definition through OpenNMS' Event Configuration API. Admins only. |
+| **Event source** | The source (group of definitions) to add it to: a list of the existing sources (yours first, then OpenNMS' own) and **New source…**, which shows a box for the new name. Adding to a source that ships with OpenNMS works, with a reminder that your own source is tidier. |
+| **Add to Event Configuration** | Adds the definition through OpenNMS' Event Configuration API. Admins only. Only ever adds: nothing existing is changed or deleted, and duplicates are not checked. Basic asks for confirmation first; Advanced shows a note under the button. |
+| **Open / Check in Event Configuration ↗** | Opens the source's page in OpenNMS' Event Configuration in a new tab, so the builder keeps your work. |
 | **Copy** / **Download** | The XML, to review or to upload elsewhere (the download is a complete events file that the Event Configuration page can upload). |
 
 ### 4. Syslogd rule
@@ -372,11 +401,21 @@ builder follows Syslogd's own advice and a few more rules:
 
 The test measures the result on your own data, so you don't have to take this on trust.
 
+## Leaving the page
+
+Your choices live only in this page until you add the event and install the rule. If you try to leave with
+unsaved changes (**Back to the report**, the browser's **Back** button, a link elsewhere in OpenNMS) the builder
+asks first, with **Stay on this page** as the default. Closing or reloading the tab shows the browser's own
+"Leave site?" question. Links the builder offers to the Event Configuration open in a new tab, so they never
+take you away. Once both the event is added and the rule installed, you can leave without a question.
+
+![Leave the definition builder?](images/guide/leave.png)
+
 ## What changes on the server, and how to undo it
 
 | Button | Changes |
 |---|---|
-| **Add to Event Configuration** | One event definition in the event source you named, stored in the OpenNMS database. |
+| **Add to Event Configuration** | One more event definition in the chosen event source (and the source itself, if you chose a new one), stored in the OpenNMS database. Nothing existing is changed or deleted. |
 | **Install on this server** | `etc/syslog/<file>.syslog.xml` (created or updated), one `<import-file>` line in `etc/syslogd-configuration.xml` (only the first time), and a Syslogd reload. Before each change, the old files are copied to `etc/syslog-insights-ex-backups/<date-time>/`. |
 
 To undo:

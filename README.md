@@ -163,15 +163,22 @@ see the **[definition guide](docs/definition-guide.md)**.
    message's process name (for Cisco devices, the `%FACILITY-SEVERITY-MNEMONIC`).
 3. **Event definition.** UEI, label, severity, log message (with `%parm[name]%` for parameters) and description,
    all pre-filled. Switch on **Raise an alarm** to add alarm data: problem, resolution (with the clear key of the
-   problem it clears) or problem without resolution, and a reduction key built from the parameters. **Add to
-   Event Configuration** saves it in an event source you name (default `SyslogInsightsEx`) through OpenNMS' own
-   Event Configuration API, so OpenNMS checks the user's permissions and uses the definition right away; it then
-   also appears on the **Event Configuration** page. Saving the same UEI again updates it instead of adding a copy.
+   problem it clears) or problem without resolution, and a reduction key built from the parameters. For a
+   resolution, type part of the problem's UEI to search the Event Configuration; picking it copies the problem's
+   reduction key into the clear key (a **?** next to the clear key shows a worked example). **Add to Event
+   Configuration** saves it in an event source picked from a list of the existing sources (or a new one you name)
+   through OpenNMS' own Event Configuration API, so OpenNMS checks the user's permissions and uses the definition
+   right away. It **only ever adds**: nothing already in the Event Configuration is changed or deleted, and
+   duplicates are not checked (OpenNMS allows the same UEI in several sources). Review, edit or remove
+   definitions on OpenNMS' **Event Configuration** page, which the builder opens in a new tab.
 4. **Syslogd rule.** **Install on this server** (OpenNMS admins only) writes the `<ueiMatch>` into
    `etc/syslog/<file>.syslog.xml`, adds the `<import-file>` to `syslogd-configuration.xml` if needed, and reloads
    Syslogd, which confirms in about a second. The plugin only ever changes rule files it created itself (they
    carry a "Managed by Syslog Insights Ex" comment); a rule with the same UEI replaces the old one; both files are
    copied to `etc/syslog-insights-ex-backups/<date-time>/` before any change.
+
+Leaving the builder with unsaved choices (Back to the report, the browser's Back button, another OpenNMS page,
+closing or reloading the tab) asks for confirmation first.
 
 Every step can also be copied or downloaded instead, for review or for a server where you don't want the plugin
 to make changes. Add the event definition before the Syslogd rule, so new events have a label and severity from

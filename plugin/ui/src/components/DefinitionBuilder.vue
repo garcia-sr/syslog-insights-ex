@@ -1,8 +1,8 @@
 <template>
-  <div class="sx-builder" :class="guided ? 'guided' : 'all'">
+  <div ref="root" class="sx-builder" :class="guided ? 'guided' : 'all'">
     <header class="sx-header">
       <div>
-        <button class="sx-back" type="button" @click="emit('close')">
+        <button class="sx-back" type="button" @click="requestClose">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" /></svg>
           Back to the report
         </button>
@@ -300,13 +300,62 @@
           </label>
           <template v-if="alarmType === 2">
             <label class="sx-field wide">
-              <span>UEI of the problem event this clears</span>
-              <input v-model.trim="problemUei" type="text" spellcheck="false" class="mono" placeholder="uei.opennms.org/syslog/custom/…" />
+              <span>UEI of the problem event this clears <em class="muted">(type part of it to search the Event Configuration)</em></span>
+              <input
+                v-model.trim="problemUei"
+                type="text"
+                spellcheck="false"
+                class="mono"
+                list="sx-problem-ueis"
+                autocomplete="off"
+                placeholder="uei.opennms.org/syslog/custom/…"
+              />
+              <datalist id="sx-problem-ueis">
+                <option v-for="e in problemChoices" :key="e.id" :value="e.uei">{{ e.eventLabel }} ({{ e.sourceName }})</option>
+              </datalist>
             </label>
-            <label class="sx-field wide">
-              <span>Clear key <em class="muted">(must equal the problem alarm's reduction key)</em></span>
-              <input v-model="clearKey" type="text" spellcheck="false" class="mono" @input="clearTouched = true" />
-            </label>
+            <p v-if="problemNote" class="hint small wide" :class="problemNote.kind">{{ problemNote.text }}</p>
+            <div class="sx-field wide">
+              <span class="with-help">
+                <label for="sx-clear-key">Clear key <em class="muted">(must equal the problem alarm's reduction key)</em></label>
+                <button
+                  type="button"
+                  class="sx-help-btn"
+                  :aria-expanded="showClearHelp"
+                  aria-controls="sx-clear-help"
+                  title="What goes here? Show an example"
+                  @click="showClearHelp = !showClearHelp"
+                >?</button>
+              </span>
+              <div class="sx-input-row">
+                <input id="sx-clear-key" v-model="clearKey" type="text" spellcheck="false" class="mono" @input="clearTouched = true" />
+                <button v-if="problemDef && clearTouched" class="sx-btn small" type="button" @click="fillClearKey">Fill in from the problem event</button>
+              </div>
+            </div>
+            <div v-if="showClearHelp" id="sx-clear-help" class="sx-help wide">
+              <p>
+                A resolution clears the problem alarm whose <b>reduction key</b> equals this event's <b>clear key</b>.
+                Both are filled in with the values of each event, so they must name the same things.
+                Pick the problem's UEI above and the clear key is copied from it for you.
+              </p>
+              <p><b>Example:</b> an interface goes down, then comes back up.</p>
+              <table>
+                <tbody>
+                  <tr><th>Problem event</th><td><code>uei.opennms.org/syslog/custom/link/DOWN</code></td></tr>
+                  <tr><th>its reduction key</th><td><code>%uei%:%dpname%:%nodeid%:%parm[ifName]%</code></td></tr>
+                  <tr><th>Resolution (this) event</th><td><code>uei.opennms.org/syslog/custom/link/UP</code></td></tr>
+                  <tr><th>its clear key</th><td><code>uei.opennms.org/syslog/custom/link/DOWN:%dpname%:%nodeid%:%parm[ifName]%</code></td></tr>
+                </tbody>
+              </table>
+              <p>
+                <code>%uei%</code> is written out as the problem's UEI, because in the resolution <code>%uei%</code> would
+                be the resolution's own UEI. Everything else stays the same: when <i>Gi1/0/1</i> comes back up on node 42,
+                both keys become <code>uei.opennms.org/syslog/custom/link/DOWN::42:Gi1/0/1</code>, so the matching alarm
+                is cleared. That is also why a parameter in the key (here <code>ifName</code>) needs the same name in
+                both definitions.
+              </p>
+            </div>
+            <p v-if="clearKeyParamProblem" class="hint small wide warn">{{ clearKeyParamProblem }}</p>
           </template>
           <label class="sx-check wide"><input v-model="autoClean" type="checkbox" /> Auto-clean (keep only the latest event on the alarm)</label>
         </div>
@@ -319,20 +368,41 @@
         <div class="row actions">
           <label class="sx-field">
             <span>Event source</span>
-            <input v-model.trim="sourceName" type="text" spellcheck="false" />
+            <select v-model="sourceChoice" :disabled="sourcesLoading">
+              <option v-if="sourcesLoading" value="">Loading…</option>
+              <optgroup v-if="customSources.length" label="Your sources">
+                <option v-for="src in customSources" :key="src.id" :value="src.name">{{ src.name }}</option>
+              </optgroup>
+              <optgroup v-if="builtInSources.length" label="Built into OpenNMS">
+                <option v-for="src in builtInSources" :key="src.id" :value="src.name">{{ src.name }}</option>
+              </optgroup>
+              <option :value="NEW_SOURCE">New source…</option>
+            </select>
+          </label>
+          <label v-if="sourceChoice === NEW_SOURCE" class="sx-field">
+            <span>New source name</span>
+            <input v-model.trim="newSourceName" type="text" spellcheck="false" />
           </label>
           <button
             class="sx-btn primary"
             type="button"
             :disabled="!!eventProblems.length || eventSaving || !info?.admin"
             :title="info?.admin ? '' : 'Only OpenNMS administrators (ROLE_ADMIN) can change the event configuration'"
-            @click="saveEvent"
+            @click="guided ? (confirmAdd = true) : saveEvent()"
           >
             {{ eventSaving ? 'Saving…' : 'Add to Event Configuration' }}
           </button>
           <CopyButton :text="eventXmlText" what="event XML" />
           <button class="sx-btn" type="button" :disabled="!!eventProblems.length" @click="download(`${sourceName || 'events'}.events.xml`, eventFileText)">Download</button>
         </div>
+        <p v-if="sourcesError" class="hint small warn">Could not list the event sources ({{ sourcesError }}). Choose “New source…” and type the name of an existing source to add to it.</p>
+        <p v-if="builtInChosenWarning" class="hint small warn">{{ builtInChosenWarning }}</p>
+        <p v-if="!guided" class="sx-note small">
+          Not checked for duplicates: this always adds the definition to the chosen source and never changes or
+          deletes anything already there. If the UEI is already defined (here or in another source), OpenNMS uses the
+          first one in source order; edit or remove copies in the Event Configuration.
+          <a :href="eventConfigUrl(selectedSource?.id)" target="_blank" rel="noopener">Check in Event Configuration ↗</a>
+        </p>
         <ul v-if="eventProblems.length" class="sx-problems"><li v-for="p in eventProblems" :key="p">{{ p }}</li></ul>
         <p v-if="info && !info.admin" class="hint small">
           Adding event definitions needs the OpenNMS admin role (ROLE_ADMIN). You can still copy or download the XML and send it to an administrator.
@@ -340,14 +410,37 @@
         <div v-if="eventError" class="sx-banner error" role="alert"><div><strong>Not saved</strong>{{ eventError }}</div></div>
         <div v-if="eventResult" class="sx-banner ok" role="status">
           <div>
-            <strong>{{ eventResult.replaced ? 'Event definition updated' : 'Event definition added' }}</strong>
-            Saved in the event source “{{ sourceName }}”{{ eventResult.sourceCreated ? ', which was created for it' : '' }}. OpenNMS uses it right away.
-            <a :href="eventConfigUrl()" target="_top">Open Event Configuration</a>
-            <template v-if="eventResult.elsewhere.length">
-              <br />Note: this UEI is also defined in {{ eventResult.elsewhere.join(', ') }}; OpenNMS uses the first definition in source order.
+            <strong>Event definition added</strong>
+            Saved in the event source “{{ eventResult.sourceName }}”{{ eventResult.sourceCreated ? ', which was created for it' : '' }}. OpenNMS uses it right away.
+            <a :href="eventConfigUrl(eventResult.sourceId)" target="_blank" rel="noopener">Open Event Configuration in a new tab ↗</a>
+            <template v-if="eventResult.copies > 1">
+              <br />Note: this UEI is now defined {{ eventResult.copies }} times ({{ eventResult.where }}). OpenNMS uses the
+              first one in source order; nothing was changed or removed, so review the copies in the Event Configuration.
             </template>
           </div>
         </div>
+
+        <ConfirmDialog
+          :open="confirmAdd"
+          title="Add this event definition?"
+          confirm-label="Add to Event Configuration"
+          @confirm="confirmAdd = false; saveEvent()"
+          @cancel="confirmAdd = false"
+        >
+          <p>
+            <code>{{ uei }}</code> will be added to the event source <b>{{ sourceName }}</b>{{ sourceChoice === NEW_SOURCE ? ' (a new source)' : '' }}.
+          </p>
+          <p>
+            <b>Syslog Insights Ex does not check for duplicates.</b> It only ever adds: nothing already in the Event
+            Configuration is changed or deleted. If this UEI is already defined, in {{ sourceName }} or in another
+            source, you end up with one more copy. OpenNMS allows that (there can be good reasons for it) and uses the
+            first one in source order. Editing or removing definitions is done in the Event Configuration.
+          </p>
+          <p>To see what is already there, open the Event Configuration in a new tab; this page stays as it is.</p>
+          <template #extra>
+            <a class="sx-btn" :href="eventConfigUrl(selectedSource?.id)" target="_blank" rel="noopener">Check in Event Configuration ↗</a>
+          </template>
+        </ConfirmDialog>
       </section>
 
       <!-- 4. syslogd rule -->
@@ -397,23 +490,40 @@
         </div>
       </section>
 
+      <ConfirmDialog
+        :open="!!leaving"
+        title="Leave the definition builder?"
+        confirm-label="Leave and lose changes"
+        cancel-label="Stay on this page"
+        focus-cancel
+        danger
+        @confirm="confirmLeave"
+        @cancel="leaving = null"
+      >
+        <p>Your choices on this page are not saved anywhere yet{{ eventResult && !ruleResult ? ' (the event definition is saved, but the Syslogd rule is not installed)' : '' }}. If you leave now, they are lost.</p>
+      </ConfirmDialog>
+
       <div v-if="guided" class="sx-step-nav">
         <button v-if="step > 1" class="sx-btn" type="button" @click="goTo(step - 1)">← Back: {{ STEPS[step - 2] }}</button>
         <span class="spacer"></span>
         <button v-if="step < STEPS.length" class="sx-btn primary" type="button" @click="goTo(step + 1)">Next: {{ STEPS[step] }} →</button>
-        <button v-else class="sx-btn" type="button" @click="emit('close')">Finish and go back to the report</button>
+        <button v-else class="sx-btn" type="button" @click="requestClose">Finish and go back to the report</button>
       </div>
     </template>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 import CopyButton from './CopyButton.vue'
-import { eventConfigUrl, findEventDefinitions, getDefinitionInfo, getTokens, installSyslogRule, saveEventDefinition, testRegex } from '../api'
+import {
+  alarmDataOf, eventConfigUrl, findEventDefinitions, getDefinitionInfo, getTokens, installSyslogRule, listEventSources,
+  saveEventDefinition, searchEventDefinitions, testRegex
+} from '../api'
 import { fmtNumber, ONMS_SEVERITY } from '../format'
 import {
-  ALARM_TYPES, FILE_NAME, KIND_LABEL, SEVERITIES, UEI, VALUE_TYPES,
+  ALARM_TYPES, FILE_NAME, KIND_LABEL, RESERVED, SEVERITIES, UEI, VALUE_TYPES,
   buildRegex, regexPieces, captures, checkNames, download, escapeLiteral, eventFileXml, eventXml, partRegex, restIndex,
   suggestLogmsg, suggestReductionKey, suggestUei, syslogFileXml, ueiMatchXml
 } from '../definition'
@@ -575,15 +685,120 @@ const problemUei = ref('')
 const clearKey = ref('')
 const clearTouched = ref(false)
 const autoClean = ref(false)
-const sourceName = ref('SyslogInsightsEx')
+
+// ---- event source: pick an existing one (one small query when the builder opens) or name a new one
+const NEW_SOURCE = '__new__'
+const DEFAULT_SOURCE = 'SyslogInsightsEx'
+const sources = ref([])
+const sourcesLoading = ref(true)
+const sourcesError = ref(null)
+const sourceChoice = ref('')
+const newSourceName = ref(DEFAULT_SOURCE)
+const isBuiltIn = (name) => /^opennms\./i.test(name)
+const byName = (a, b) => a.name.localeCompare(b.name)
+const customSources = computed(() => sources.value.filter((x) => !isBuiltIn(x.name)).sort(byName))
+const builtInSources = computed(() => sources.value.filter((x) => isBuiltIn(x.name)).sort(byName))
+const sourceName = computed(() => (sourceChoice.value === NEW_SOURCE ? newSourceName.value : sourceChoice.value))
+const selectedSource = computed(() => sources.value.find((x) => x.name === sourceName.value) || null)
+const builtInChosenWarning = computed(() => (sourceChoice.value !== NEW_SOURCE && isBuiltIn(sourceName.value)
+  ? `“${sourceName.value}” ships with OpenNMS. Your own definitions are easier to find, and to keep apart from OpenNMS' own, in a source of your own.`
+  : null))
+
+async function loadSources(select) {
+  sourcesLoading.value = true
+  sourcesError.value = null
+  try {
+    sources.value = await listEventSources()
+  } catch (e) {
+    sources.value = []
+    sourcesError.value = e.message
+  } finally {
+    sourcesLoading.value = false
+  }
+  const want = select || (sourceChoice.value && sourceChoice.value !== NEW_SOURCE ? sourceChoice.value : DEFAULT_SOURCE)
+  sourceChoice.value = sources.value.some((x) => x.name === want) ? want : NEW_SOURCE
+}
+
+// ---- resolution: find the problem event and copy its reduction key into the clear key
+const problemChoices = ref([])
+const problemDef = ref(null) // { uei, sourceName, reductionKey } of the problem event, when found
+const problemNote = ref(null)
+const showClearHelp = ref(false)
+let problemTimer = null
+
+const derivedClearKey = () => (problemUei.value ? reductionKey.value.replace('%uei%', problemUei.value) : '')
+const clearKeyFromProblem = (d) => d.reductionKey.split('%uei%').join(d.uei)
+
+function fillClearKey() {
+  if (problemDef.value) clearKey.value = clearKeyFromProblem(problemDef.value)
+  clearTouched.value = false
+}
+
+async function lookUpProblem(text) {
+  problemDef.value = null
+  problemNote.value = null
+  if (text.length < 4) {
+    problemChoices.value = []
+    if (!clearTouched.value) clearKey.value = derivedClearKey()
+    return
+  }
+  let found = []
+  try {
+    found = await searchEventDefinitions(text)
+  } catch (e) {
+    problemChoices.value = []
+    problemNote.value = { kind: 'warn', text: `Could not search the Event Configuration (${e.message}). Type the problem's UEI in full.` }
+    if (!clearTouched.value) clearKey.value = derivedClearKey()
+    return
+  }
+  if (text !== problemUei.value) return // the user kept typing
+  const withAlarm = found.map((e) => ({ ...e, alarm: alarmDataOf(e.xmlContent) }))
+  problemChoices.value = withAlarm.filter((e) => e.alarm?.alarmType === 1 && e.uei !== uei.value)
+  const exact = withAlarm.filter((e) => e.uei === text).sort((a, b) => (a.fileOrder ?? 0) - (b.fileOrder ?? 0))
+  const def = exact.find((e) => e.alarm?.reductionKey)
+  if (def) {
+    problemDef.value = { uei: def.uei, sourceName: def.sourceName, reductionKey: def.alarm.reductionKey }
+    if (!clearTouched.value) clearKey.value = clearKeyFromProblem(problemDef.value)
+    const kind = def.alarm.alarmType === 1 ? 'ok' : 'warn'
+    problemNote.value = {
+      kind,
+      text: `Found in the source “${def.sourceName}”. Clear key copied from its reduction key (${def.alarm.reductionKey}), with %uei% written out.`
+        + (kind === 'warn' ? ' Note: that event is not marked as a problem alarm (type 1).' : '')
+        + (exact.length > 1 ? ` This UEI is defined ${exact.length} times; OpenNMS uses the first, which is the one used here.` : '')
+    }
+  } else if (exact.length) {
+    problemNote.value = { kind: 'warn', text: `That event (in “${exact[0].sourceName}”) does not raise an alarm, so there is nothing for this event to clear.` }
+    if (!clearTouched.value) clearKey.value = derivedClearKey()
+  } else {
+    if (!clearTouched.value) clearKey.value = derivedClearKey()
+    if (UEI.test(text) && !problemChoices.value.some((e) => e.uei.startsWith(text))) {
+      problemNote.value = { kind: 'info', text: 'Not found in the Event Configuration. The clear key below is built from this event\'s own reduction key; check that it matches the problem\'s.' }
+    }
+  }
+}
+
+watch(problemUei, (text) => {
+  clearTimeout(problemTimer)
+  problemTimer = setTimeout(() => lookUpProblem(text), 300)
+})
+watch(reductionKey, () => {
+  if (!problemDef.value && !clearTouched.value) clearKey.value = derivedClearKey()
+})
+
+/** Parameters the clear key needs that this event will not have (their %parm[...]% would stay empty). */
+const clearKeyParamProblem = computed(() => {
+  if (!alarm.value || alarmType.value !== 2) return null
+  const have = new Set([...paramNames.value, ...RESERVED].map((n) => n.toLowerCase()))
+  const missing = [...clearKey.value.matchAll(/%parm\[([^\]#]+)\]%/g)].map((m) => m[1]).filter((n) => !have.has(n.toLowerCase()))
+  if (!missing.length) return null
+  return `The clear key uses ${missing.map((n) => `%parm[${n}]%`).join(', ')}, but this definition has no parameter with that name, `
+    + 'so it would never equal the problem\'s reduction key. In step 1, capture the matching part and give it the same name.'
+})
 
 watch([parts, manual], () => {
   if (!logmsgTouched.value) logmsg.value = suggestLogmsg(parts.value)
   if (!reductionTouched.value) reductionKey.value = suggestReductionKey(parts.value)
 }, { deep: true })
-watch([problemUei, reductionKey], () => {
-  if (!clearTouched.value) clearKey.value = problemUei.value ? reductionKey.value.replace('%uei%', problemUei.value) : ''
-})
 watch(alarmType, (t) => {
   if (t === 2 && ['Warning', 'Minor', 'Major', 'Critical'].includes(severity.value)) severity.value = 'Normal'
 })
@@ -600,7 +815,15 @@ const eventProblems = computed(() => {
   if (!UEI.test(uei.value)) p.push('The UEI must start with uei.opennms.org/ and use only letters, digits and . _ / -')
   if (!label.value.trim()) p.push('Give the event a label.')
   if (!logmsg.value.trim()) p.push('Give the event a log message.')
-  if (!sourceName.value) p.push('Name the event source.')
+  if (!sourceName.value) p.push('Choose an event source, or name a new one.')
+  else if (sourceChoice.value === NEW_SOURCE && !/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,127}$/.test(sourceName.value)) {
+    p.push('Name the new source with letters, digits, spaces and . _ - (start with a letter or digit).')
+  } else if (sourceChoice.value === NEW_SOURCE && sources.value.some((x) => x.name.toLowerCase() === sourceName.value.toLowerCase())) {
+    p.push(`A source called “${sourceName.value}” already exists; choose it from the list instead.`)
+  }
+  if (lastSaved.value && lastSaved.value === eventXmlText.value + sourceName.value) {
+    p.push('This definition was just added. Change something to add another one (each click adds a new copy).')
+  }
   if (alarm.value && !reductionKey.value.trim()) p.push('An alarm needs a reduction key.')
   if (alarm.value && alarmType.value === 2 && !clearKey.value.trim()) p.push('A resolution needs the clear key of the problem it clears.')
   return p
@@ -609,20 +832,30 @@ const eventProblems = computed(() => {
 const eventSaving = ref(false)
 const eventError = ref(null)
 const eventResult = ref(null)
+const confirmAdd = ref(false)
+const lastSaved = ref('') // XML + source of the last successful add, so a second click cannot add a copy by accident
 
 async function saveEvent() {
   eventSaving.value = true
   eventError.value = null
   eventResult.value = null
   try {
-    const r = await saveEventDefinition(sourceName.value, uei.value, eventXmlText.value)
-    let elsewhere = []
+    // Append-only: never updates or deletes anything already in the Event Configuration.
+    const r = await saveEventDefinition(sourceName.value, eventXmlText.value)
+    lastSaved.value = eventXmlText.value + sourceName.value
+    let copies = 1
+    let where = ''
     try {
-      elsewhere = [...new Set((await findEventDefinitions(uei.value)).map((e) => e.sourceName).filter((n) => n && n !== sourceName.value))]
+      const all = await findEventDefinitions(uei.value)
+      copies = all.length || 1
+      const count = {}
+      for (const e of all) count[e.sourceName] = (count[e.sourceName] || 0) + 1
+      where = Object.entries(count).map(([n, c]) => (c > 1 ? `${n}: ${c}` : n)).join(', ')
     } catch (e) {
-      // Only a hint; the definition itself was saved.
+      // Only a hint; the definition itself was added.
     }
-    eventResult.value = { ...r, elsewhere }
+    eventResult.value = { ...r, copies, where }
+    if (r.sourceCreated) loadSources(r.sourceName)
   } catch (e) {
     eventError.value = e.status === 403 || e.status === 401
       ? 'Your user may not change the event configuration. Ask an OpenNMS administrator, or download the XML and send it to them.'
@@ -695,6 +928,7 @@ function defaultSeverity() {
 onMounted(async () => {
   window.scrollTo?.(0, 0)
   getDefinitionInfo().then((i) => { info.value = i }).catch(() => {})
+  const sourcesReady = loadSources()
   try {
     const t = await getTokens(message.value)
     parts.value = t.segments.map((s) => ({
@@ -711,10 +945,103 @@ onMounted(async () => {
     selected.value = parts.value.findIndex((p) => p.type === 'var')
     loading.value = false
     runTest()
+    // The suggestions above settle over a tick or two (watchers); "unchanged" means unchanged from then.
+    await sourcesReady
+    await nextTick()
+    await nextTick()
+    baseline.value = snapshot.value
+    loaded.value = true
+    attach()
   } catch (e) {
     loadError.value = e.message
     loading.value = false
   }
+})
+
+// ---- leaving with unsaved work: warn first (tab close/reload, browser Back, Back to the report, other links)
+const root = ref(null)
+const loaded = ref(false)
+const baseline = ref('')
+const leaving = ref(null) // { kind: 'close' | 'back' | 'link', link }
+const snapshot = computed(() => JSON.stringify([
+  parts.value.map((p) => [p.mode, p.name, p.valueType, p.customRegex]), manual.value, manualRegex.value, manualNamesText.value,
+  useProcess.value, uei.value, label.value, severity.value, logmsg.value, descr.value, alarm.value, alarmType.value,
+  reductionKey.value, problemUei.value, clearKey.value, autoClean.value, sourceChoice.value, newSourceName.value, fileName.value
+]))
+/** Changed since the builder opened, and not yet both added and installed. */
+const dirty = computed(() => loaded.value && snapshot.value !== baseline.value)
+watch(() => !!(eventResult.value && ruleResult.value), (done) => { if (done) baseline.value = snapshot.value })
+
+function onBeforeUnload(e) {
+  if (!dirty.value) return
+  e.preventDefault()
+  e.returnValue = '' // browsers show their own "Leave site?" text
+}
+
+// Browser Back: an extra history entry (same address) makes Back land here first instead of leaving the page.
+const SENTINEL = 'syslogInsightsExBuilder'
+function pushSentinel() {
+  history.pushState({ ...(history.state || {}), [SENTINEL]: true }, '')
+}
+function onPopState() {
+  if (dirty.value) {
+    pushSentinel() // stay; ask first
+    leaving.value = { kind: 'back' }
+  } else {
+    detach()
+    emit('close')
+  }
+}
+
+// Links elsewhere in OpenNMS (menu, header): ask before following them.
+function onDocumentClick(e) {
+  if (!dirty.value || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  const a = e.target.closest?.('a[href]')
+  if (!a || a.target === '_blank' || a.hasAttribute('download') || root.value?.contains(a)) return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  leaving.value = { kind: 'link', link: a }
+}
+
+let attached = false
+function attach() {
+  if (attached) return
+  attached = true
+  window.addEventListener('beforeunload', onBeforeUnload)
+  window.addEventListener('popstate', onPopState)
+  document.addEventListener('click', onDocumentClick, true)
+  pushSentinel()
+}
+function detach() {
+  if (!attached) return
+  attached = false
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  window.removeEventListener('popstate', onPopState)
+  document.removeEventListener('click', onDocumentClick, true)
+}
+function doClose() {
+  const ours = history.state?.[SENTINEL]
+  detach()
+  if (ours) history.back() // take our extra history entry away again
+  emit('close')
+}
+function requestClose() {
+  if (dirty.value) leaving.value = { kind: 'close' }
+  else doClose()
+}
+function confirmLeave() {
+  const l = leaving.value
+  leaving.value = null
+  if (l?.kind === 'link') {
+    detach()
+    l.link.click()
+  } else {
+    doClose()
+  }
+}
+onUnmounted(() => {
+  detach()
+  clearTimeout(problemTimer)
 })
 
 defineExpose({ download })
