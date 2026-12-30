@@ -35,9 +35,13 @@ public final class MessageTokenizer {
 
     /** Parameters Syslogd adds to every event itself; a captured value must not reuse these names. */
     static final Set<String> RESERVED = Set.of("syslogmessage", "severity", "timestamp", "process", "processid",
-            "service", "hostname", "messageid", "rawsyslogmessage", "day", "month", "year", "hour", "minute", "second", "millisecond", "timezone");
+            "service", "hostname", "messageid", "rawsyslogmessage",
+            "all", "names-all", "values-all", "day", "month", "year", "hour", "minute", "second", "millisecond", "timezone");
 
-    /** True for names Syslogd sets itself, including group1, group2, … (one per capture group). */
+    /**
+     * True for names Syslogd sets itself, including group1, group2, … (one per capture group), and for names
+     * OpenNMS reads as special %parm[...]% tokens (all, names-all, values-all list every parameter).
+     */
     static boolean isReserved(String name) {
         final String n = name.toLowerCase(java.util.Locale.ROOT);
         return RESERVED.contains(n) || n.matches("group\\d+");

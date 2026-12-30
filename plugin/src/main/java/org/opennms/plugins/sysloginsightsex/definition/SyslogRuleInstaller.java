@@ -44,7 +44,7 @@ public class SyslogRuleInstaller {
 
     public static final String MARKER = "Managed by Syslog Insights Ex";
     public static final Pattern FILE_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,63}");
-    public static final Pattern PARAM_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_.-]{0,63}");
+    public static final Pattern PARAM_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_-]{0,63}");
     public static final Pattern UEI = Pattern.compile("uei\\.opennms\\.org/[A-Za-z0-9_./-]{1,200}");
     private static final Pattern UEI_MATCH_BLOCK = Pattern.compile("(?s)[ \\t]*<ueiMatch>.*?</ueiMatch>[ \\t]*\\r?\\n?");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneId.systemDefault());
@@ -199,10 +199,10 @@ public class SyslogRuleInstaller {
         final Set<String> seen = new HashSet<>();
         for (String name : params) {
             if (name == null || !PARAM_NAME.matcher(name).matches()) {
-                throw new IllegalArgumentException("Parameter name '" + name + "' is not valid: start with a letter; use letters, digits, _ . -");
+                throw new IllegalArgumentException("Parameter name '" + name + "' is not valid: start with a letter; use only letters, digits, _ and - (no dots or spaces)");
             }
             if (MessageTokenizer.isReserved(name)) {
-                throw new IllegalArgumentException("'" + name + "' is a parameter Syslogd sets itself; choose another name.");
+                throw new IllegalArgumentException("'" + name + "' is reserved (Syslogd sets it itself, or OpenNMS reads %parm[" + name + "]% specially); choose another name.");
             }
             if (!seen.add(name.toLowerCase(Locale.ROOT))) {
                 throw new IllegalArgumentException("Parameter name '" + name + "' is used twice.");

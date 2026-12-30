@@ -127,12 +127,24 @@ alarm's reduction key, notification text and the event details. Pick names that 
 you and your team will recognize months from now: `destinationPort` rather than `value2`, `f5PoolName` rather
 than `name`.
 
-- **Rules:** start with a letter, then letters, digits, `_`, `.` or `-` (`destinationPort`, not
-  `destination port`). Each name may appear only once in a definition.
-- **Names Syslogd already uses are taken:** `process`, `severity`, `hostname`, `timestamp`, `syslogmessage`,
-  `service`, `messageid`, `group1`, `group2` (and every other `group` + number) and a few more. Syslogd puts
-  those on every event itself, so a parameter with the same name would appear twice. The builder warns you and
-  the server refuses the rule.
+- **Rules:** start with a letter, then only letters, digits, `_` or `-`, at most 64 characters
+  (`destinationPort`, not `destination port` or `destination.port`). Each name may appear only once in a
+  definition. Upper and lower case count as different letters in OpenNMS (`%parm[sourceIp]%` does not find
+  `SourceIP`), so copy names exactly when you use them in log messages and notifications.
+- **Why no dots:** if events are forwarded to Elasticsearch, OpenNMS turns each parameter into a field named
+  `p_` plus the name, with dots changed to underscores, so `source.ip` and `source_ip` would end up as the same
+  field. Spaces, `%`, `[` and `]` would break the `%parm[name]%` placeholders.
+- **Names that are taken:**
+  - Names Syslogd puts on every event itself: `process`, `severity`, `hostname`, `timestamp`, `syslogmessage`,
+    `service`, `messageid`, `group1`, `group2` (and every other `group` + number) and a few more. A parameter
+    with one of these names would appear twice on the event.
+  - `all`, `names-all` and `values-all`: OpenNMS reads `%parm[all]%` and the other two as "list every
+    parameter", so a parameter with one of these names could never be inserted on its own.
+
+  The builder warns you about all of these, and the server refuses the rule.
+- **How long?** 64 characters is the builder's own limit; nothing in OpenNMS needs it shorter. The
+  19-character limit you may know from performance graphs (RRD data source names) does not apply: event
+  parameters are never stored in graph files. Shorter names are simply easier to read in log messages.
 - **Reusing a name in a different definition is safe.** Parameters are stored with each single event, not in a
   shared table. Syslogd tries its rules in order and stops at the first one that matches, so an event only ever
   carries the parameters of that one rule. If two definitions both have a parameter called `f5Tunable`, each
@@ -290,7 +302,7 @@ another attacker hitting the same target only raises the count:
 | **Exact text** | The part must appear exactly like this. |
 | **Any value** | The part may differ from message to message; it is matched but not stored. |
 | **Parameter** | The part may differ and is stored on the event under a name. |
-| **Parameter name** | The name for the stored value. Letters, digits, `_ . -`, starting with a letter; unique within this definition, and not one of Syslogd's own names. Reusing it in another definition is fine (see [Choosing parameter names](#choosing-parameter-names)). |
+| **Parameter name** | The name for the stored value. Letters, digits, `_` and `-`, starting with a letter, at most 64 characters; unique within this definition, and not a reserved name. Reusing it in another definition is fine (see [Choosing parameter names](#choosing-parameter-names)). |
 | **Matches** | What the part may look like. **Suggested** uses the narrowest pattern for what was recognized (IP address, interface, MAC address, number, date/time, hex value, unique ID, word). **Number**: digits only. **Text without spaces**: any run of characters up to the next space. **Anything to the end**: this part and everything after it, as one value. **Custom regex**: your own pattern for just this part. |
 | **Regex** | The pattern this part contributes. |
 | **Regular expression** (bottom of step 1) | The whole expression, updated with every change. Pieces are shaded like their parts (blue with a number: parameter; dashed: any value; grey: exact text) and the selected part is outlined. Click a shaded piece to select its part. **Copy** copies the expression. |

@@ -6,12 +6,16 @@
 
 /** Parameters Syslogd sets on every event itself (keep in sync with MessageTokenizer.RESERVED). */
 export const RESERVED = ['syslogmessage', 'severity', 'timestamp', 'process', 'processid', 'service', 'hostname',
-  'messageid', 'rawsyslogmessage', 'day', 'month', 'year', 'hour', 'minute', 'second', 'millisecond', 'timezone']
+  'messageid', 'rawsyslogmessage', 'all', 'names-all', 'values-all', 'day', 'month', 'year', 'hour', 'minute', 'second', 'millisecond', 'timezone']
 
 /** Syslogd also adds group1, group2, … for every capture group, so those names are taken too. */
 export const isReserved = (name) => RESERVED.includes(name.toLowerCase()) || /^group\d+$/i.test(name)
 
-export const PARAM_NAME = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/
+/**
+ * Letters, digits, _ and -, starting with a letter, at most 64. No dots: the Elasticsearch event forwarder turns
+ * dots into underscores, so source.ip and source_ip would become one field there.
+ */
+export const PARAM_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/
 export const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 export const UEI = /^uei\.opennms\.org\/[A-Za-z0-9_./-]{1,200}$/
 
@@ -113,9 +117,11 @@ export function checkNames(parts) {
   for (const p of captures(parts)) {
     const name = (p.name || '').trim()
     if (!PARAM_NAME.test(name)) {
-      problems.push(`“${name || '(empty)'}” is not a valid parameter name: start with a letter, then letters, digits, _ . -`)
+      problems.push(`“${name || '(empty)'}” is not a valid parameter name: start with a letter, then only letters, digits, _ and - (no dots or spaces, at most 64 characters)`)
     } else if (isReserved(name)) {
-      problems.push(`“${name}” is a parameter Syslogd sets itself; choose another name.`)
+      problems.push(['all', 'names-all', 'values-all'].includes(name.toLowerCase())
+        ? `“${name}” has a special meaning in OpenNMS (%parm[${name}]% lists all parameters); choose another name.`
+        : `“${name}” is a parameter Syslogd sets itself; choose another name.`)
     } else if (seen.has(name.toLowerCase())) {
       problems.push(`“${name}” is used twice.`)
     }

@@ -79,6 +79,11 @@ class SyslogRuleInstallerTest {
         assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a)$", "group2")));
         assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a)$", "GROUP1")));
         assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a)$", "messageId")));
+        // %parm[all]%, %parm[names-all]%, %parm[values-all]% are special tokens; dots break Elasticsearch fields
+        assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a)$", "all")));
+        assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a)$", "values-all")));
+        assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a)$", "source.ip")));
+        assertThrows(IllegalArgumentException.class, () -> installer.install(rule("uei.opennms.org/x", "^(a)$", "a".repeat(65))));
         assertThrows(IllegalArgumentException.class, () -> installer.install(rule("not-a-uei", "^(a)$", "one")));
     }
 }
