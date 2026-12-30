@@ -56,7 +56,7 @@
 import { computed, nextTick, ref } from 'vue'
 
 const props = defineProps({
-  modelValue: { type: String, default: '' },
+  modelValue: { type: [String, Number], default: '' },
   /** [{ label?: string, options: [{ value, label }] }] — a group without a label shows its options without a heading */
   groups: { type: Array, required: true },
   placeholder: { type: String, default: 'Choose…' },

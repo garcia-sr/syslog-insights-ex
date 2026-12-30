@@ -97,17 +97,26 @@
             </button>
           </div>
 
-          <label class="sx-inline" title="How many rows to show">
-            Top
-            <select v-model.number="limit" @change="run()">
-              <option v-for="n in LIMITS" :key="n" :value="n">{{ n }}</option>
-            </select>
-          </label>
+          <span class="sx-inline" title="How many rows to show">
+            <span id="sx-top-label">Top</span>
+            <SelectMenu
+              class="toolbar top"
+              labelledby="sx-top-label"
+              :model-value="limit"
+              :groups="[{ options: LIMITS.map((n) => ({ value: n, label: String(n) })) }]"
+              @update:model-value="(v) => { limit = v; run() }"
+            />
+          </span>
 
-          <select v-model="scope" aria-label="Events" title="Which events to count" @change="run()">
-            <option value="generic">Generic events</option>
-            <option value="all">All syslogd events</option>
-          </select>
+          <span id="sx-scope-label" class="visually-hidden">Events</span>
+          <SelectMenu
+            class="toolbar scope"
+            title="Which events to count"
+            labelledby="sx-scope-label"
+            :model-value="scope"
+            :groups="[{ options: [{ value: 'generic', label: 'Generic events' }, { value: 'all', label: 'All syslogd events' }] }]"
+            @update:model-value="(v) => { scope = v; run() }"
+          />
 
           <label class="sx-switch" title="Off: count only messages whose text is identical">
             <input v-model="similar" type="checkbox" @change="run()" />
@@ -183,6 +192,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import MessageTable from './components/MessageTable.vue'
 import Heatmap from './components/Heatmap.vue'
 import DefinitionBuilder from './components/DefinitionBuilder.vue'
+import SelectMenu from './components/SelectMenu.vue'
 import { ApiError, exportUrl, getInfo, getReport } from './api'
 import { fmtAgo, fmtBucket, fmtBucketRange, fmtCompact, fmtDateTime, fmtDuration, fmtNumber, fmtPercent } from './format'
 

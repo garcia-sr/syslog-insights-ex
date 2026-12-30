@@ -91,14 +91,15 @@
               <span>Parameter name</span>
               <input v-model.trim="sel.name" type="text" spellcheck="false" />
             </label>
-            <label v-if="sel.mode !== 'literal'" class="sx-field">
-              <span>Matches</span>
-              <select v-model="sel.valueType">
-                <option v-for="t in VALUE_TYPES" :key="t.key" :value="t.key">
-                  {{ t.key === 'suggested' ? `${KIND_LABEL[sel.kind] || 'Suggested'} (suggested)` : t.label }}
-                </option>
-              </select>
-            </label>
+            <div v-if="sel.mode !== 'literal'" class="sx-field">
+              <span id="sx-matches-label">Matches</span>
+              <SelectMenu
+                v-model="sel.valueType"
+                class="matches"
+                labelledby="sx-matches-label"
+                :groups="[{ options: VALUE_TYPES.map((t) => ({ value: t.key, label: t.key === 'suggested' ? `${KIND_LABEL[sel.kind] || 'Suggested'} (suggested)` : t.label })) }]"
+              />
+            </div>
             <label v-if="sel.mode !== 'literal' && sel.valueType === 'custom'" class="sx-field grow">
               <span>Regex for this part</span>
               <input v-model="sel.customRegex" type="text" spellcheck="false" class="mono" />
@@ -269,10 +270,15 @@
             <span>Event label</span>
             <input v-model="label" type="text" />
           </label>
-          <label class="sx-field">
-            <span>Severity</span>
-            <select v-model="severity"><option v-for="s in SEVERITIES" :key="s">{{ s }}</option></select>
-          </label>
+          <div class="sx-field">
+            <span id="sx-severity-label">Severity</span>
+            <SelectMenu
+              v-model="severity"
+              class="severity"
+              labelledby="sx-severity-label"
+              :groups="[{ options: SEVERITIES.map((x) => ({ value: x, label: x })) }]"
+            />
+          </div>
           <label class="sx-field wide">
             <span>Log message <em class="muted">(shown in event lists; %parm[name]% inserts a parameter)</em></span>
             <input v-model="logmsg" type="text" spellcheck="false" @input="logmsgTouched = true" />
@@ -289,10 +295,15 @@
           Raise an alarm
         </label>
         <div v-if="alarm" class="sx-form alarm">
-          <label class="sx-field">
-            <span>Alarm type</span>
-            <select v-model.number="alarmType"><option v-for="t in ALARM_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option></select>
-          </label>
+          <div class="sx-field">
+            <span id="sx-alarm-type-label">Alarm type</span>
+            <SelectMenu
+              v-model="alarmType"
+              class="alarm-type"
+              labelledby="sx-alarm-type-label"
+              :groups="[{ options: ALARM_TYPES.map((t) => ({ value: t.value, label: t.label })) }]"
+            />
+          </div>
           <p class="hint small wide">{{ ALARM_TYPES.find((t) => t.value === alarmType).help }}</p>
           <label class="sx-field wide">
             <span>Reduction key <em class="muted">(events with the same key update one alarm)</em></span>

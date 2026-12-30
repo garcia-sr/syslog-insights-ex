@@ -11,6 +11,7 @@ Run on a test OpenNMS server with the plugin installed and some syslog data (see
 
 Then copy the PNG files into docs/images in the repository.
 """
+import re
 import os
 import sys, time
 from playwright.sync_api import sync_playwright
@@ -18,6 +19,12 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get("OPENNMS_URL", "http://localhost:8980/opennms").rstrip("/")
 OUT = sys.argv[1]
 PLUGIN = BASE + "/ui/#/plugins/syslogInsightsEx/ui-ext/syslog-insights-ex.es.js"
+
+
+def choose(menu, label):
+    """Pick an option in one of the plugin's page-drawn dropdowns (.sx-select) by its exact label."""
+    menu.locator(".trigger").click()
+    menu.locator("li[role=option]").filter(has_text=re.compile(f"^{re.escape(label)}$")).click()
 
 def union(boxes, pad=0):
     x0 = min(b["x"] for b in boxes) - pad; y0 = min(b["y"] for b in boxes) - pad
@@ -54,7 +61,7 @@ with sync_playwright() as p:
     row.click(); print("row-details")
 
     # Heatmaps read best with fewer rows
-    page.locator(".sx-controls select").first.select_option("10"); settle(page)
+    choose(page.locator(".sx-select.top"), "10"); settle(page)
     results = page.locator("section.sx-card[aria-live]")
 
     # 3. Over time, with a tooltip on the busiest cell
@@ -90,7 +97,7 @@ with sync_playwright() as p:
             toggle = page.locator(sel).first; break
     if toggle:
         toggle.click(); time.sleep(1)
-        page.locator(".sx-controls select").first.select_option("25"); settle(page, 1)
+        choose(page.locator(".sx-select.top"), "25"); settle(page, 1)
         page.screenshot(path=f"{OUT}/dark-mode.png")
         print("dark-mode via", toggle.evaluate("e => e.outerHTML.slice(0,120)"))
         toggle.click(); time.sleep(0.5)  # restore light theme
