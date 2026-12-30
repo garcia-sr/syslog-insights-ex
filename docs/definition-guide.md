@@ -206,6 +206,16 @@ How to read the results:
 
 ### Step 3: the event definition
 
+The builder fills in a draft of everything. The **event label** draft is the fixed words of the message with
+each changing part shown as a `{placeholder}` (the parameter's name, or `{any}`). Until you replace them, the
+label field is red, a red note lists what is left, and **Add to Event Configuration** stays disabled:
+
+![The event label still has placeholders: red field and a note listing them](images/guide/4a-label-todo.png)
+
+Why: a label is a fixed title, the same for every event of this kind, so it can't show values such as an IP
+address. Describe what happened instead (*Access list denied a connection*) and keep the values for the log
+message, where `%parm[name]%` fills them in. When no placeholders are left, the red goes away:
+
 ![Event definition with an alarm](images/guide/4-event.png)
 
 | Field | Value used | Why |
@@ -357,7 +367,7 @@ the word before the value (`port 22` → `port`).
 | Control | What it does |
 |---|---|
 | **UEI** | The event's unique name. Must start with `uei.opennms.org/`. |
-| **Event label** | Short title. |
+| **Event label** | Short title, the same for every event of this kind. The draft marks the changing parts as red `{placeholders}`; replace them with words before adding (the button stays disabled until then). |
 | **Severity** | Indeterminate, Cleared, Normal, Warning, Minor, Major or Critical. Suggested from the syslog severity the same way OpenNMS' own syslog events do. |
 | **Log message** | One-line text; `%parm[name]%` inserts a parameter. Filled in from your choices until you edit it. |
 | **Description** | Longer text for the event details page. OpenNMS placeholders such as `%nodelabel%` and `%interface%` work here. |

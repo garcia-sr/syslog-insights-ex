@@ -618,3 +618,26 @@
 .sx-select.matches .popup, .sx-select.alarm-type .popup { min-width: 17rem; }
 /* the part-choices panel must not clip the Matches dropdown */
 .sx-workbench { overflow: visible; }
+
+/* event label still containing {placeholders} */
+.sx-field.incomplete > span { color: var(--sx-sev-critical); }
+.sx-field.incomplete input {
+  border-color: var(--sx-sev-critical); border-width: 2px;
+  background: color-mix(in srgb, var(--sx-sev-critical) 5%, var(--sx-surface));
+}
+.sx-field.incomplete input:focus-visible { outline-color: var(--sx-sev-critical); }
+.sx-todo {
+  margin: -0.25rem 0 0; padding: 0.5rem 0.75rem; font-size: 0.8125rem; line-height: 1.7; border-radius: 4px;
+  color: var(--sx-text);
+  border: 1px solid color-mix(in srgb, var(--sx-sev-critical) 45%, transparent);
+  background: color-mix(in srgb, var(--sx-sev-critical) 7%, var(--sx-surface));
+}
+.sx-todo strong { color: var(--sx-sev-critical); }
+.sx .sx-todo code.ph {
+  margin: 0 0.125rem; color: var(--sx-sev-critical); font-weight: 600;
+  border-color: color-mix(in srgb, var(--sx-sev-critical) 50%, transparent);
+  background: color-mix(in srgb, var(--sx-sev-critical) 10%, var(--sx-surface));
+}
+.open-dark .sx .sx-field.incomplete > span, .open-dark .sx .sx-todo strong, .open-dark .sx .sx-todo code.ph {
+  color: color-mix(in srgb, var(--sx-sev-critical) 60%, white);
+}

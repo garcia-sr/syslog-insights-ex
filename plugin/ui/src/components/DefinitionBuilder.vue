@@ -266,10 +266,23 @@
             <span>UEI</span>
             <input v-model.trim="uei" type="text" spellcheck="false" class="mono" />
           </label>
-          <label class="sx-field wide">
-            <span>Event label</span>
-            <input v-model="label" type="text" />
+          <label class="sx-field wide" :class="{ incomplete: labelPlaceholders.length }">
+            <span>Event label <em class="muted">(a short title, the same for every event of this kind)</em></span>
+            <input
+              v-model="label"
+              type="text"
+              :aria-invalid="labelPlaceholders.length > 0"
+              aria-describedby="sx-label-todo"
+              @input="labelTouched = true"
+            />
           </label>
+          <div v-if="labelPlaceholders.length" id="sx-label-todo" class="sx-todo wide" role="status">
+            <strong>Finish the label:</strong> replace
+            <code v-for="t in labelPlaceholders" :key="t" class="ph">{{ t }}</code>
+            with words. These mark the parts of the message that change; a label can't show them (it reads the same
+            for every event), so describe what happened instead, for example <i>Access list denied a connection</i>.
+            The values belong in the log message.
+          </div>
           <div class="sx-field">
             <span id="sx-severity-label">Severity</span>
             <SelectMenu
@@ -529,7 +542,7 @@ import {
 import { fmtNumber, ONMS_SEVERITY } from '../format'
 import {
   ALARM_TYPES, FILE_NAME, KIND_LABEL, RESERVED, SEVERITIES, UEI, VALUE_TYPES,
-  buildRegex, regexPieces, captures, checkNames, download, escapeLiteral, eventFileXml, eventXml, partRegex, restIndex,
+  activeParts, buildRegex, regexPieces, captures, checkNames, download, escapeLiteral, eventFileXml, eventXml, partRegex, restIndex,
   suggestLogmsg, suggestReductionKey, suggestUei, syslogFileXml, ueiMatchXml
 } from '../definition'
 
@@ -806,7 +819,12 @@ const clearKeyParamProblem = computed(() => {
     + 'so it would never equal the problem\'s reduction key. In step 1, capture the matching part and give it the same name.'
 })
 
+const labelTouched = ref(false)
+/** {placeholders} still in the label: the label is not finished until they are replaced with words. */
+const labelPlaceholders = computed(() => [...new Set(label.value.match(/\{[A-Za-z][\w-]*\}/g) || [])])
+
 watch([parts, manual], () => {
+  if (!labelTouched.value) label.value = suggestLabel()
   if (!logmsgTouched.value) logmsg.value = suggestLogmsg(parts.value)
   if (!reductionTouched.value) reductionKey.value = suggestReductionKey(parts.value)
 }, { deep: true })
@@ -825,6 +843,7 @@ const eventProblems = computed(() => {
   const p = []
   if (!UEI.test(uei.value)) p.push('The UEI must start with uei.opennms.org/ and use only letters, digits and . _ / -')
   if (!label.value.trim()) p.push('Give the event a label.')
+  else if (labelPlaceholders.value.length) p.push(`Finish the event label: replace ${labelPlaceholders.value.join(', ')} with words.`)
   if (!logmsg.value.trim()) p.push('Give the event a log message.')
   if (!sourceName.value) p.push('Choose an event source, or name a new one.')
   else if (sourceChoice.value === NEW_SOURCE && !/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,127}$/.test(sourceName.value)) {
@@ -922,11 +941,18 @@ async function saveRule() {
 }
 
 // ---- start
+/**
+ * A draft label: the fixed words of the message, with each changing part as a {placeholder} (its parameter name,
+ * or {any} for "any value"). The placeholders are flagged in red until the user replaces them with words.
+ */
 function suggestLabel() {
   let s = ''
-  for (const p of parts.value) s += p.mode === 'literal' ? p.text : '…'
+  for (const p of activeParts(parts.value)) {
+    if (p.mode === 'literal') s += p.text
+    else s += p.mode === 'capture' && p.name ? `{${p.name}}` : '{any}'
+  }
   s = s.replace(/\s+/g, ' ').trim()
-  if (s.length > 80) s = s.slice(0, 79) + '…'
+  if (s.length > 100) s = s.slice(0, 100).replace(/\s+\S*$/, '')
   return (process.value ? `${process.value}: ` : '') + s
 }
 
