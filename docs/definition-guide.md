@@ -63,6 +63,17 @@ Expand the row and click **Create definition**.
 
 ![The row expanded, with the Create definition button](images/guide/0-row.png)
 
+The builder opens in the **Guided** layout: one step at a time, with a progress bar at the top showing which of
+the four steps you are on. **Next** and **Back** at the bottom move between steps, and you can click any step in
+the bar to jump straight to it; nothing you entered is lost. Steps you have finished get a check mark (step 2
+once the test is up to date, steps 3 and 4 once the event is added and the rule installed).
+
+![The progress bar of the guided layout](images/guide/stepper.png)
+
+Prefer to see everything at once? Click **All steps** at the top right: the four steps are shown one below the
+other, as separate cards. The page remembers your choice in this browser. The screenshots below show single
+steps, so they look the same in both layouts.
+
 Note the **Process** field: `%SEC-6-IPACCESSLOGP`. Cisco puts its message type there (facility SEC, severity 6,
 mnemonic IPACCESSLOGP), and the builder uses it twice: to suggest the event name and to make the rule look only
 at this type of message.
@@ -93,12 +104,21 @@ For a parameter, type its name. After the changes it looks like this:
 
 ![After the changes: four parameters, two "any value" parts, the end matched as one piece](images/guide/2-parts.png)
 
-The small numbers 1 to 4 on the boxes are the parameter numbers. Right under the message, the **Regular
-expression** box shows the finished pattern as you go, with each piece shaded like the part it comes from and the
-selected part outlined in both places, so you can see what a click changes without scrolling (more about reading
-it in step 2). The table at the bottom lists the parameters with the value each one has in this example message;
-the **×** at the end of a row removes that parameter (the part becomes *Any value*: still matched, no longer
-saved). The greyed-out "packet" is covered by *anything to the end*.
+The small numbers 1 to 4 on the boxes are the parameter numbers. Under the message is one panel: at the top, the
+choices for the selected part; below them, the **Regular expression** built so far, with each piece shaded like
+the part it comes from and the selected part outlined in both places. You see what a click changes without
+scrolling (more about reading it in step 2). The table at the bottom lists the parameters with the value each
+one has in this example message.
+
+To remove a parameter, click the **×** at the end of its row. The part goes back to **exact text**, so it looks
+like the rest of the message again in both the message and the regular expression. A yellow notice explains
+what that means: the rule now only matches messages with exactly that value. Choose **Allow any value** if the
+value changes from message to message (usually the right choice for numbers and addresses), or **Undo** to keep
+the parameter after all.
+
+![A parameter removed with the ×: the part is plain text again, with the notice and its two buttons](images/guide/2b-removed.png)
+
+The greyed-out "packet" is covered by *anything to the end*.
 
 #### Choosing parameter names
 
@@ -257,6 +277,9 @@ another attacker hitting the same target only raises the count:
 | Control | What it does |
 |---|---|
 | **Back to the report** | Returns to the report, where you left it. Nothing is saved by leaving. |
+| **Guided / All steps** | Guided shows one step at a time with a progress bar; All steps shows the four steps one below the other. Remembered in this browser. |
+| **Progress bar** (Guided) | The four steps; the current one is filled, finished ones have a check mark. Click a step to go to it. |
+| **Back / Next** (Guided, bottom of the page) | Move one step. Going to step 2 re-runs the test if the expression changed. The last step offers to go back to the report. |
 
 ### 1. Pick the parts that change
 
@@ -270,10 +293,10 @@ another attacker hitting the same target only raises the count:
 | **Parameter name** | The name for the stored value. Letters, digits, `_ . -`, starting with a letter; unique within this definition, and not one of Syslogd's own names. Reusing it in another definition is fine (see [Choosing parameter names](#choosing-parameter-names)). |
 | **Matches** | What the part may look like. **Suggested** uses the narrowest pattern for what was recognized (IP address, interface, MAC address, number, date/time, hex value, unique ID, word). **Number**: digits only. **Text without spaces**: any run of characters up to the next space. **Anything to the end**: this part and everything after it, as one value. **Custom regex**: your own pattern for just this part. |
 | **Regex** | The pattern this part contributes. |
-| **Regular expression** (under the message) | The whole expression, updated with every change. Pieces are shaded like their parts (blue with a number: parameter; dashed: any value; grey: exact text) and the selected part is outlined. Click a shaded piece to select its part. **Copy** copies the expression. |
+| **Regular expression** (in the panel under the message, below the part choices) | The whole expression, updated with every change. Pieces are shaded like their parts (blue with a number: parameter; dashed: any value; grey: exact text) and the selected part is outlined. Click a shaded piece to select its part. **Copy** copies the expression. |
 | **Parameters table** | Every parameter in order (1, 2, …) with its name (editable here too), its value in the example, and its pattern. |
 | **About names** (note under the table) | A reminder of the naming advice above. |
-| **×** (end of a parameter row) | Removes the parameter: the part is still matched as *Any value*, but no longer saved on the event. Click the part and choose *Exact text* if it should be fixed instead. |
+| **×** (end of a parameter row) | Removes the parameter: the part goes back to *Exact text*. A notice offers **Allow any value** (keep matching any value, just don't store it) or **Undo**. |
 
 What the builder recognizes on its own: IPv4 and IPv6 addresses (a port or prefix after the address becomes a
 separate number), interface names (Cisco `GigabitEthernet1/0/1`, `Gi1/0/1`, Juniper `ge-0/0/0.0`, Linux `eth0`
@@ -289,6 +312,7 @@ the word before the value (`port 22` → `port`).
 | **Edit by hand** | Lets you type the expression yourself, plus the parameter names for groups 1, 2, … separated by commas. Part choices above no longer apply while this is ticked. |
 | **Only messages from process …** | Adds a `process-match` so the rule only applies to messages with this process name. Recommended; shown only when the message has one. |
 | **Test against stored messages** | Runs the expression against the messages of the current report (same time range and event type) the way Syslogd does, and shows: how many in this row match; what else it matches; average and slowest time per message; sample matches with each parameter's value; messages in the row that don't match. An expression that takes over 50 ms on one message is stopped and reported as too slow. |
+| **Test again** (when results are out of date) | Shown when the expression changed after the last test; the old results are dimmed until you run it again. |
 
 ### 3. Event definition
 

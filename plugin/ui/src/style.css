@@ -453,3 +453,62 @@
 .sx .sx-name-note { margin: 0.5rem 0 0; font-size: 0.75rem; color: var(--sx-text-2); max-width: 60rem; }
 .sx .sx-name-note { line-height: 1.6; }
 .sx .sx-name-note code { white-space: nowrap; padding: 0 0.25rem; }
+
+/* ---------- builder: part editor + live regex in one panel ---------- */
+.sx-workbench {
+  margin-top: 0.75rem; border: 1px solid var(--sx-border); border-radius: 4px; overflow: hidden;
+  background: color-mix(in srgb, var(--sx-primary) 3%, var(--sx-surface));
+}
+.sx-workbench .sx-part-editor { margin: 0; border: 0; border-radius: 0; background: transparent; }
+.sx-workbench .sx-part-editor.empty { display: block; font-size: 0.8125rem; color: var(--sx-text-2); }
+.sx-workbench .hint.pad { margin: 0 0.75rem 0.75rem; }
+.sx-workbench .sx-live { margin: 0; border: 0; border-top: 1px solid var(--sx-border); border-radius: 0; background: var(--sx-surface); box-shadow: none; }
+.sx-removed {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0.75rem 0.75rem; padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem; line-height: 1.5; border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--sx-sev-warning, #f0c000) 55%, transparent);
+  background: color-mix(in srgb, var(--sx-sev-warning, #f0c000) 12%, var(--sx-surface));
+}
+.sx-removed > span { flex: 1 1 22rem; }
+.open-dark .sx .sx-workbench {
+  background: color-mix(in srgb, white 7%, var(--sx-surface));
+  border-color: color-mix(in srgb, white 22%, var(--sx-surface));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.open-dark .sx .sx-workbench .sx-live { background: color-mix(in srgb, white 4%, var(--sx-surface)); border-top-color: color-mix(in srgb, white 22%, var(--sx-surface)); box-shadow: none; }
+
+/* ---------- builder: guided / all steps ---------- */
+.sx-builder .sx-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.sx-view { height: 2rem; flex: none; }
+.sx-builder.all .sx-step { margin-bottom: 2.25rem; box-shadow: 0 1px 3px rgba(10, 12, 27, 0.08); }
+.sx-builder.all .sx-step + .sx-step { position: relative; }
+.sx-builder.all .sx-step h2 { font-size: 1.125rem; padding-bottom: 0.625rem; margin-bottom: 0.875rem; border-bottom: 1px solid var(--sx-border); }
+
+.sx-stepper { position: relative; margin: 0 0 1rem; padding: 1rem 1.25rem 0.75rem; background: var(--sx-surface); border: 1px solid var(--sx-border); border-radius: 4px; }
+.sx-stepper ol { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin: 0; padding: 0; position: relative; z-index: 1; }
+.sx-stepper li { display: flex; justify-content: center; }
+.sx-stepper button {
+  display: flex; flex-direction: column; align-items: center; gap: 0.375rem; font: inherit; background: none; border: 0;
+  padding: 0 0.25rem; cursor: pointer; color: var(--sx-text-2); border-radius: 4px;
+}
+.sx-stepper button:focus-visible { outline: 2px solid var(--sx-primary); outline-offset: 2px; }
+.sx-stepper .dot {
+  display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 50%;
+  font-size: 0.875rem; font-weight: 700; background: var(--sx-surface); border: 2px solid var(--sx-shade); color: var(--sx-text-2);
+}
+.sx-stepper .dot svg { width: 1.125rem; height: 1.125rem; }
+.sx-stepper .label { font-size: 0.8125rem; text-align: center; }
+.sx-stepper li.visited .dot, .sx-stepper li.done .dot { border-color: var(--sx-primary); color: var(--sx-primary); }
+.sx-stepper li.current .dot { background: var(--sx-primary); border-color: var(--sx-primary); color: var(--sx-on-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--sx-primary) 18%, transparent); }
+.sx-stepper li.current .label { color: var(--sx-text); font-weight: 700; }
+.sx-stepper button:hover .label { text-decoration: underline; }
+/* the bar runs between the centres of the first and last dots */
+.sx-stepper .steps { position: relative; }
+.sx-stepper .track { position: absolute; top: calc(1rem - 2px); left: 12.5%; right: 12.5%; height: 4px; border-radius: 2px; background: var(--sx-border); }
+.sx-stepper .fill { height: 100%; border-radius: 2px; background: var(--sx-primary); transition: width 0.25s; }
+.sx-step-count { margin: 0.625rem 0 0; text-align: center; font-size: 0.75rem; color: var(--sx-text-2); }
+.sx-step-nav { display: flex; align-items: center; gap: 0.75rem; margin: 0.25rem 0 1.5rem; }
+.sx-step-nav .spacer { flex: 1; }
+@media (max-width: 640px) { .sx-stepper .label { font-size: 0.6875rem; } }
+.sx-removed.stale { margin: 0 0 0.5rem; }
+.sx-checks.stale { opacity: 0.55; }

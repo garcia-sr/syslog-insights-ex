@@ -1,5 +1,5 @@
 <template>
-  <div class="sx-builder">
+  <div class="sx-builder" :class="guided ? 'guided' : 'all'">
     <header class="sx-header">
       <div>
         <button class="sx-back" type="button" @click="emit('close')">
@@ -9,6 +9,10 @@
         <h1>Create a definition</h1>
         <p>Give this message its own event: a Syslogd rule that recognizes it, and an event definition with an optional alarm.</p>
       </div>
+      <div class="sx-segmented sx-view" role="group" aria-label="Layout">
+        <button type="button" :aria-pressed="guided" @click="setView('guided')">Guided</button>
+        <button type="button" :aria-pressed="!guided" @click="setView('all')">All steps</button>
+      </div>
     </header>
 
     <div v-if="loadError" class="sx-banner error" role="alert">
@@ -17,8 +21,30 @@
     <div v-if="loading" class="sx-loading"><div class="sx-spinner" aria-hidden="true"></div><span>Reading the message…</span></div>
 
     <template v-else-if="parts.length">
+      <nav v-if="guided" class="sx-stepper" aria-label="Steps">
+        <div class="steps">
+        <div class="track" aria-hidden="true"><div class="fill" :style="{ width: `${((step - 1) / (STEPS.length - 1)) * 100}%` }"></div></div>
+        <ol>
+          <li
+            v-for="(t, i) in STEPS"
+            :key="t"
+            :class="{ current: step === i + 1, done: stepDone(i + 1), visited: i + 1 < step }"
+          >
+            <button type="button" :aria-current="step === i + 1 ? 'step' : null" @click="goTo(i + 1)">
+              <span class="dot" aria-hidden="true">
+                <svg v-if="stepDone(i + 1) && step !== i + 1" viewBox="0 0 24 24"><path fill="currentColor" d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" /></svg>
+                <template v-else>{{ i + 1 }}</template>
+              </span>
+              <span class="label">{{ t }}</span>
+            </button>
+          </li>
+        </ol>
+        </div>
+        <p class="sx-step-count">Step {{ step }} of {{ STEPS.length }}</p>
+      </nav>
+
       <!-- 1. parts -->
-      <section class="sx-card sx-step">
+      <section v-show="!guided || step === 1" class="sx-card sx-step">
         <h2><span class="n">1</span>Pick the parts that change</h2>
         <p class="hint">
           Click a part of the message to choose how it is matched. <b>Parameters</b> are stored on the event, so the log
@@ -45,59 +71,69 @@
           <span><i class="part capture">abc<sup>1</sup></i> parameter</span>
         </div>
 
-        <div class="sx-live" aria-live="polite">
-          <div class="sx-live-head">
-            <span>Regular expression{{ manual ? ' (edited by hand in step 2)' : '' }}</span>
-            <CopyButton :text="regex" what="regular expression" />
+        <div class="sx-workbench">
+          <div v-if="sel" class="sx-part-editor">
+            <div class="what">
+              <code>{{ sel.text }}</code>
+              <span class="muted">{{ KIND_LABEL[sel.kind] || 'Text' }}</span>
+            </div>
+            <div class="sx-segmented" role="group" aria-label="How this part is matched">
+              <button type="button" :aria-pressed="sel.mode === 'literal'" @click="setMode('literal')">Exact text</button>
+              <button type="button" :aria-pressed="sel.mode === 'match'" @click="setMode('match')">Any value</button>
+              <button type="button" :aria-pressed="sel.mode === 'capture'" @click="setMode('capture')">Parameter</button>
+            </div>
+            <label v-if="sel.mode === 'capture'" class="sx-field">
+              <span>Parameter name</span>
+              <input v-model.trim="sel.name" type="text" spellcheck="false" />
+            </label>
+            <label v-if="sel.mode !== 'literal'" class="sx-field">
+              <span>Matches</span>
+              <select v-model="sel.valueType">
+                <option v-for="t in VALUE_TYPES" :key="t.key" :value="t.key">
+                  {{ t.key === 'suggested' ? `${KIND_LABEL[sel.kind] || 'Suggested'} (suggested)` : t.label }}
+                </option>
+              </select>
+            </label>
+            <label v-if="sel.mode !== 'literal' && sel.valueType === 'custom'" class="sx-field grow">
+              <span>Regex for this part</span>
+              <input v-model="sel.customRegex" type="text" spellcheck="false" class="mono" />
+            </label>
+            <div v-if="sel.mode !== 'literal'" class="sx-field">
+              <span>Regex</span>
+              <code class="rx">{{ partRegex(sel) }}</code>
+            </div>
           </div>
-          <code class="mono">
-            <template v-if="manual">{{ regex }}</template>
-            <template v-else>
-              <span
-                v-for="(x, i) in pieces"
-                :key="i"
-                :class="['rp', x.mode, { selected: x.part && x.part === sel }]"
-                :title="x.part ? partTitle(x.part) : (x.text === '^' ? 'Start of the message' : 'End of the message')"
-                @click="x.part && x.part.type !== 'text' && (selected = parts.indexOf(x.part))"
-              >{{ x.text }}<sup v-if="x.mode === 'capture'">{{ groupNo(x.part) }}</sup></span>
-            </template>
-          </code>
+          <p v-else class="sx-part-editor empty">Click a part of the message above to choose how it is matched.</p>
+          <p v-if="sel && sel.valueType === 'rest' && sel.mode !== 'literal'" class="hint small pad">
+            Everything from this part to the end of the message is matched as one value; the greyed-out text is ignored.
+          </p>
+          <div v-if="removed" class="sx-removed" role="status">
+            <span>
+              Parameter <b>{{ removed.name }}</b> removed. <code>{{ removed.part.text }}</code> is now exact text, so the rule
+              only matches messages with exactly this value.
+            </span>
+            <button class="sx-btn small" type="button" @click="allowAny">Allow any value</button>
+            <button class="sx-btn small" type="button" @click="undoRemove">Undo</button>
+          </div>
+          <div class="sx-live" aria-live="polite">
+            <div class="sx-live-head">
+              <span>Regular expression{{ manual ? ' (edited by hand in step 2)' : '' }}</span>
+              <CopyButton :text="regex" what="regular expression" />
+            </div>
+            <code class="mono">
+              <template v-if="manual">{{ regex }}</template>
+              <template v-else>
+                <span
+                  v-for="(x, i) in pieces"
+                  :key="i"
+                  :class="['rp', x.mode, { selected: x.part && x.part === sel }]"
+                  :title="x.part ? partTitle(x.part) : (x.text === '^' ? 'Start of the message' : 'End of the message')"
+                  @click="x.part && x.part.type !== 'text' && (selected = parts.indexOf(x.part))"
+                >{{ x.text }}<sup v-if="x.mode === 'capture'">{{ groupNo(x.part) }}</sup></span>
+              </template>
+            </code>
+          </div>
         </div>
-
-        <div v-if="sel" class="sx-part-editor">
-          <div class="what">
-            <code>{{ sel.text }}</code>
-            <span class="muted">{{ KIND_LABEL[sel.kind] || 'Text' }}</span>
-          </div>
-          <div class="sx-segmented" role="group" aria-label="How this part is matched">
-            <button type="button" :aria-pressed="sel.mode === 'literal'" @click="setMode('literal')">Exact text</button>
-            <button type="button" :aria-pressed="sel.mode === 'match'" @click="setMode('match')">Any value</button>
-            <button type="button" :aria-pressed="sel.mode === 'capture'" @click="setMode('capture')">Parameter</button>
-          </div>
-          <label v-if="sel.mode === 'capture'" class="sx-field">
-            <span>Parameter name</span>
-            <input v-model.trim="sel.name" type="text" spellcheck="false" />
-          </label>
-          <label v-if="sel.mode !== 'literal'" class="sx-field">
-            <span>Matches</span>
-            <select v-model="sel.valueType">
-              <option v-for="t in VALUE_TYPES" :key="t.key" :value="t.key">
-                {{ t.key === 'suggested' ? `${KIND_LABEL[sel.kind] || 'Suggested'} (suggested)` : t.label }}
-              </option>
-            </select>
-          </label>
-          <label v-if="sel.mode !== 'literal' && sel.valueType === 'custom'" class="sx-field grow">
-            <span>Regex for this part</span>
-            <input v-model="sel.customRegex" type="text" spellcheck="false" class="mono" />
-          </label>
-          <div v-if="sel.mode !== 'literal'" class="sx-field">
-            <span>Regex</span>
-            <code class="rx">{{ partRegex(sel) }}</code>
-          </div>
-        </div>
-        <p v-if="sel && sel.valueType === 'rest' && sel.mode !== 'literal'" class="hint small">
-          Everything from this part to the end of the message is matched as one value; the greyed-out text is ignored.
-        </p>
 
         <table v-if="captureList.length" class="sx-params">
           <thead><tr><th>#</th><th>Parameter</th><th>In this message</th><th>Matches</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
@@ -111,7 +147,7 @@
                 <button
                   type="button"
                   class="sx-x"
-                  :title="`Remove parameter ${p.name}: the value is still matched (any value) but no longer saved`"
+                  :title="`Remove parameter ${p.name}: it goes back to exact text`"
                   :aria-label="`Remove parameter ${p.name}`"
                   @click="removeParam(p)"
                 >
@@ -133,7 +169,7 @@
       </section>
 
       <!-- 2. regex -->
-      <section class="sx-card sx-step">
+      <section v-show="!guided || step === 2" class="sx-card sx-step">
         <h2><span class="n">2</span>Check the regular expression</h2>
         <div class="sx-code">
           <code class="mono">{{ regex }}</code>
@@ -165,7 +201,11 @@
 
         <div v-if="testError" class="sx-banner error" role="alert"><div><strong>Test failed</strong>{{ testError }}</div></div>
         <div v-if="test" class="sx-test">
-          <ul class="sx-checks">
+          <div v-if="testStale" class="sx-removed stale" role="status">
+            <span>The expression changed since this test, so these results are out of date.</span>
+            <button class="sx-btn small" type="button" :disabled="testing" @click="runTest">Test again</button>
+          </div>
+          <ul class="sx-checks" :class="{ stale: testStale }">
             <li v-if="test.patternMessages" :class="test.patternMatchedMessages === test.patternMessages ? 'ok' : 'warn'">
               <b>This row:</b>{{ " " }}{{ fmtNumber(test.patternMatchedMessages) }} of {{ fmtNumber(test.patternMessages) }} distinct
               messages match ({{ fmtNumber(test.patternMatchedEvents) }} of {{ fmtNumber(test.patternEvents) }} events).
@@ -183,7 +223,7 @@
               ({{ fmtNumber(test.messagesChecked) }} distinct messages checked).
             </li>
             <li v-if="test.stopped" class="bad"><b>Stopped:</b> {{ test.stopReason }}</li>
-            <li v-if="test.groupCount !== paramNames.length" class="bad">
+            <li v-if="!testStale && test.groupCount !== paramNames.length" class="bad">
               <b>Parameters:</b> the expression has {{ test.groupCount }} capture group(s) but {{ paramNames.length }} parameter name(s).
             </li>
           </ul>
@@ -212,7 +252,7 @@
       </section>
 
       <!-- 3. event -->
-      <section class="sx-card sx-step">
+      <section v-show="!guided || step === 3" class="sx-card sx-step">
         <h2><span class="n">3</span>Event definition</h2>
         <div class="sx-form">
           <label class="sx-field wide">
@@ -305,7 +345,7 @@
       </section>
 
       <!-- 4. syslogd rule -->
-      <section class="sx-card sx-step">
+      <section v-show="!guided || step === 4" class="sx-card sx-step">
         <h2><span class="n">4</span>Syslogd rule</h2>
         <p class="hint">
           Syslogd checks each incoming message against its rules and gives the first match this UEI instead of a generic
@@ -350,6 +390,13 @@
           </div>
         </div>
       </section>
+
+      <div v-if="guided" class="sx-step-nav">
+        <button v-if="step > 1" class="sx-btn" type="button" @click="goTo(step - 1)">← Back: {{ STEPS[step - 2] }}</button>
+        <span class="spacer"></span>
+        <button v-if="step < STEPS.length" class="sx-btn primary" type="button" @click="goTo(step + 1)">Next: {{ STEPS[step] }} →</button>
+        <button v-else class="sx-btn" type="button" @click="emit('close')">Finish and go back to the report</button>
+      </div>
     </template>
   </div>
 </template>
@@ -391,10 +438,50 @@ const nameProblem = (p) => nameProblems.value.some((n) => n.includes(`“${p.nam
 
 const pieces = computed(() => regexPieces(parts.value))
 
-/** The x in the parameters table: keep matching the part as any value, but stop saving it. */
+/**
+ * The x in the parameters table: the part goes back to exact text, like the rest of the message. A notice
+ * offers "any value" instead (the usual choice for values that change) or undo.
+ */
+const removed = ref(null)
 function removeParam(p) {
-  p.mode = 'match'
+  removed.value = { part: p, name: p.name }
+  p.mode = 'literal'
   selected.value = parts.value.indexOf(p)
+}
+function allowAny() {
+  removed.value.part.mode = 'match'
+  removed.value = null
+}
+function undoRemove() {
+  const { part, name } = removed.value
+  part.mode = 'capture'
+  part.name = name
+  removed.value = null
+}
+// Any other change to that part, or working on another part, makes the notice stale.
+watch(() => removed.value && removed.value.part.mode, (m) => { if (m && m !== 'literal') removed.value = null })
+watch(selected, (i) => { if (removed.value && parts.value[i] !== removed.value.part) removed.value = null })
+
+// ---- layout: guided (one step at a time) or all steps on one page; remembered per browser
+const STEPS = ['Pick the parts', 'Check and test', 'Event definition', 'Syslogd rule']
+const VIEW_KEY = 'syslogInsightsEx.builderView'
+const readView = () => { try { return localStorage.getItem(VIEW_KEY) } catch (e) { return null } }
+const guided = ref(readView() !== 'all')
+const step = ref(1)
+function setView(v) {
+  guided.value = v === 'guided'
+  try { localStorage.setItem(VIEW_KEY, v) } catch (e) { /* private mode */ }
+}
+function goTo(n) {
+  step.value = n
+  if (n === 2 && regex.value && !testing.value && testedRegex.value !== regex.value) runTest()
+  window.scrollTo?.(0, 0)
+}
+function stepDone(n) {
+  if (n === 1) return captureList.value.length > 0 && !nameProblems.value.length && step.value > 1
+  if (n === 2) return !!test.value && testedRegex.value === regex.value && !test.value.stopped
+  if (n === 3) return !!eventResult.value
+  return !!ruleResult.value
 }
 
 function setMode(mode) {
@@ -451,7 +538,9 @@ async function runTest() {
   testError.value = null
   try {
     const { range, from, to, scope, confirm } = props.reportParams
-    test.value = await testRegex({ regex: regex.value, sample: message.value, range, from, to, scope, confirm })
+    const tried = regex.value
+    test.value = await testRegex({ regex: tried, sample: message.value, range, from, to, scope, confirm })
+    testedRegex.value = tried
   } catch (e) {
     test.value = null
     testError.value = e.message
@@ -550,7 +639,7 @@ const ruleFileText = computed(() => syslogFileXml(rule.value))
 const ruleProblems = computed(() => {
   const p = []
   if (!regex.value) p.push('The regular expression is empty.')
-  if (!UEI.test(uei.value)) p.push('Set a valid UEI in the event definition above.')
+  if (!UEI.test(uei.value)) p.push('Set a valid UEI in the event definition (step 3).')
   if (!FILE_NAME.test(fileName.value)) p.push('Use a rule file name of letters, digits, - and _ (without .syslog.xml).')
   const existing = (info.value?.syslogFiles || []).find((f) => f.name.toLowerCase() === fileName.value.toLowerCase())
   if (existing && !existing.managed) p.push(`syslog/${existing.name}.syslog.xml was not created by Syslog Insights Ex and will not be changed; choose another name.`)
@@ -560,8 +649,8 @@ const ruleProblems = computed(() => {
   return p.concat(nameProblems.value)
 })
 const lastTestedRegex = computed(() => (test.value ? testedRegex.value : null))
+const testStale = computed(() => !!test.value && testedRegex.value !== regex.value)
 const testedRegex = ref('')
-watch(test, () => { testedRegex.value = regex.value })
 
 const ruleSaving = ref(false)
 const ruleError = ref(null)

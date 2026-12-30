@@ -140,7 +140,8 @@ lighter means more events:
 
 ### Creating a definition
 
-Expand a row and click **Create definition**. The page that opens walks through four steps. For a full,
+Expand a row and click **Create definition**. The page that opens walks through four steps, either one at a
+time with a progress bar (**Guided**, the default) or all on one page (**All steps**). For a full,
 step-by-step example (a firewall message with four parameters, ending with the triggered event and its alarm),
 see the **[definition guide](docs/definition-guide.md)**.
 
@@ -150,8 +151,8 @@ see the **[definition guide](docs/definition-guide.md)**.
    like are already recognized. Click any part and choose **Exact text** (must match as is), **Any value** (may
    differ, not stored) or **Parameter** (stored on the event under the name you give it, ready for the log
    message, alarm key or notifications). A part can also match **anything to the end** of the message. The
-   regular expression is shown right under the message and updates as you click, and an **×** next to each
-   parameter removes it.
+   regular expression is shown under the part's choices and updates as you click. The **×** next to a parameter
+   turns it back into exact text, with a one-click choice to allow any value instead, or undo.
 2. **Check the regular expression.** The expression is built to be cheap for Syslogd: anchored with `^` and `$`,
    literal text escaped, and each variable part limited to the characters it can contain (for example
    `\d{1,3}(?:\.\d{1,3}){3}` for an IPv4 address) rather than a lazy `.*?`. **Test against stored messages** runs
