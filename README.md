@@ -17,35 +17,41 @@ or discard), which is the long-term fix for the noise.
 
 *Screenshots are from a Horizon 36 test system with about 4,000 test syslog messages over 24 hours.*
 
-### Report options
+### Summary
 
-The bar at the top controls what the report covers:
-
-| Option | What it does |
-|---|---|
-| **Time range** | Last hour, 24 hours, 7 days, 30 days, or **Custom** (pick a start and end). **Everything** (orange dot) reads every stored event and asks for confirmation first; see [below](#the-everything-time-range). |
-| **Show top** | How many messages to list: 5, 10, 25, 100 or 250. The totals always cover all messages, not just the ones shown. |
-| **Events** | **Generic syslogd events** (the default) are the messages no `syslogd-configuration` rule matched: the noise this plugin is for. **All events from syslogd** also includes messages a rule already turned into their own event, e.g. OpenNMS' built-in sshd and sudo rules. |
-| **Group similar messages** | On: messages that differ only in an address, interface, number or timestamp are counted as one. Off: only identical text is counted together. See [Grouping](#grouping-similar-messages). |
-| **Refresh** | Results are reused for 5 minutes to spare the database. Refresh queries again right away. |
-
-**Export CSV** and **Export Excel** (top right) download exactly what is on screen. The Excel file has four
-sheets: *Summary* (the options used and totals), *Top messages* (including each row's example message, process,
-facility and severity), *By node*, and *Over time*. Header rows are
-frozen and filterable, and counts and dates are real numbers, so you can sort and sum them. Times are in your
-browser's time zone.
-
-### Totals
-
-The tiles under the options summarize the whole time range:
+The strip at the top summarizes the whole time range (hover over a number for a short explanation):
 
 - **Syslog events:** how many matching events were stored in the range.
 - **Distinct messages:** how many different message texts they contain.
-- **Message patterns:** how many groups remain after grouping similar messages (only shown when grouping is on).
-  Here, 1,100 different texts collapse into 32 patterns.
+- **Patterns:** how many groups remain after grouping similar messages (only shown when grouping is on).
+  Here, 1,065 different texts collapse into 31 patterns.
 - **Sending nodes:** nodes plus senders OpenNMS couldn't match to a node (shown by IP address or syslog hostname).
-- **Top N share:** how much of all syslog traffic the rows on screen account for. A high number means a few
+- **In top N:** how much of all syslog traffic the rows on screen account for. A high number means a few
   messages make up most of the noise, and a few `syslogd-configuration` rules will clean up most of it.
+
+On the right are the time range covered and how fresh the result is. Results are reused for 5 minutes to spare
+the database ("Cached, queried 2 min ago").
+
+### Report options
+
+The toolbar above the list holds the three views on the left (**Top messages**, **Over time**, **By node**,
+described below) and the report options on the right. Hover over any of them for a reminder of what it does.
+
+| Option | What it does |
+|---|---|
+| **Time range** | **1h**, **24h**, **7d**, **30d** (the last hour, 24 hours, 7 or 30 days), or **Custom** (pick a start and end). **Everything** (orange dot) reads every stored event and asks for confirmation first; see [below](#the-everything-time-range). |
+| **Top** | How many messages to list: 5, 10, 25, 100 or 250. The summary always covers all messages, not just the ones shown. |
+| **Generic events / All syslogd events** | **Generic events** (the default) are the messages no `syslogd-configuration` rule matched: the noise this plugin is for. **All syslogd events** also includes messages a rule already turned into their own event, e.g. OpenNMS' built-in sshd and sudo rules. |
+| **Group similar** | On: messages that differ only in an address, interface, number or timestamp are counted as one. Off: only identical text is counted together. See [Grouping](#grouping-similar-messages). |
+| **Refresh** (circular arrow) | Queries the database again right away instead of reusing the last result. |
+
+### Export
+
+The **download button** at the top right opens a menu: **Excel** (.xlsx) or **CSV** (.csv). Either downloads
+exactly what is on screen. The Excel file has four sheets: *Summary* (the options used and totals), *Top
+messages* (including each row's example message, process, facility and severity), *By node*, and *Over time*.
+Header rows are frozen and filterable, and counts and dates are real numbers, so you can sort and sum them.
+Times are in your browser's time zone.
 
 ### Top messages
 
@@ -75,14 +81,14 @@ is there:
 
 ![An expanded row: example message with copy button, syslog fields, top nodes](docs/images/row-details.png)
 
-This example is the kind of message the plugin exists to surface: only 36 *Out of memory* events, at
+This example is the kind of message the plugin exists to surface: only 25 *Out of memory* events, at
 *Emergency* severity, buried among thousands of interface flaps.
 
 ### Over time
 
 A heatmap of the listed messages (rows) across the time range (columns). Darker blue means more events (in the light theme). The
 color scale is logarithmic, so quieter messages stay visible next to very noisy ones. Hover over a cell for the
-exact count and time slot. A dark vertical band, like the one around 6 AM here, is a burst where many messages
+exact count and time slot. A dark vertical band, like the one around 4 AM here, is a burst where many messages
 spiked together: often a single event (a reboot, a link failure, a config push) worth looking into.
 
 ![Over time heatmap with a tooltip](docs/images/over-time.png)
@@ -101,7 +107,7 @@ With grouping **on** (the default), `Interface Gi1/0/1, changed state to down` a
 is usually what you want: it shows the *kind* of message, which is what a `syslogd-configuration` rule matches.
 
 Turn grouping **off** to count identical text only. That is useful to find the single exact message that
-repeats most, e.g. one interface that keeps flapping:
+repeats most, e.g. one device's clock error or one interface's link messages:
 
 ![Exact-match mode: rows are identical message texts](docs/images/exact-mode.png)
 
@@ -138,7 +144,7 @@ lighter means more events:
 
 The ready-made plugin file is on the repository's **Releases** page: open the latest release and download
 `syslog-insights.kar` (and, to check the download, `syslog-insights.kar.sha256`). The current release,
-**0.1.0, is built and tested for Horizon 36.0.6**. There is one file for all the
+**0.1.1, is built and tested for Horizon 36.0.6**. There is one file for all the
 [supported versions](#supported-versions) above, and nothing to build. Then follow [Install and uninstall](#install-and-uninstall).
 
 To check the download on the server:

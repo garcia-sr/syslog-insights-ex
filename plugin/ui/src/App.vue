@@ -3,71 +3,54 @@
     <header class="si-header">
       <div>
         <h1>Syslog Insights</h1>
-        <p>
-          The syslog messages OpenNMS turned into generic events, grouped by what they say and counted, so you can
-          see the noisiest messages without opening events one by one.
-        </p>
+        <p>Generic syslog events, grouped by message, noisiest first.</p>
       </div>
-      <div class="si-actions">
-        <a class="si-btn" :class="{ disabled: !canExport }" :href="canExport ? exportUrl('csv', lastParams) : undefined" :aria-disabled="!canExport" @click="guardExport">
+      <div ref="exportMenu" class="si-menu">
+        <button
+          class="si-btn icon"
+          type="button"
+          :disabled="!canExport"
+          aria-haspopup="menu"
+          :aria-expanded="exportOpen"
+          title="Export this report"
+          aria-label="Export this report"
+          @click="exportOpen = !exportOpen"
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z" /></svg>
-          Export CSV
-        </a>
-        <a class="si-btn primary" :class="{ disabled: !canExport }" :href="canExport ? exportUrl('xlsx', lastParams) : undefined" :aria-disabled="!canExport" @click="guardExport">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z" /></svg>
-          Export Excel
-        </a>
+          <svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 10l5 5 5-5z" /></svg>
+        </button>
+        <div v-if="exportOpen" class="si-menu-list" role="menu" @keydown.esc="exportOpen = false">
+          <a role="menuitem" :href="exportUrl('xlsx', lastParams)" @click="exportOpen = false">
+            Excel <span class="muted">.xlsx</span>
+          </a>
+          <a role="menuitem" :href="exportUrl('csv', lastParams)" @click="exportOpen = false">
+            CSV <span class="muted">.csv</span>
+          </a>
+        </div>
       </div>
     </header>
 
-    <section class="si-card si-filters" aria-label="Report options">
-      <div class="si-field">
-        <span id="si-range-label">Time range</span>
-        <div class="si-segmented" role="group" aria-labelledby="si-range-label">
-          <button v-for="r in RANGES" :key="r.key" type="button" :aria-pressed="range === r.key" @click="pickRange(r.key)">
-            {{ r.label }}
-          </button>
-          <button v-if="info?.allowEverything !== false" type="button" :aria-pressed="range === 'all'" title="Every stored event; can be slow" @click="pickRange('all')">
-            <i class="warn-dot" aria-hidden="true"></i>Everything
-          </button>
-        </div>
+    <section v-if="report && report.totals.events > 0" class="si-card si-summary" aria-label="Totals">
+      <div class="si-stat" :title="rangeText">
+        <span class="value">{{ fmtCompact(report.totals.events) }}</span><span class="label">syslog events</span>
       </div>
-
-      <div v-if="range === 'custom'" class="si-custom-range">
-        <label class="si-field"><span>From</span><input v-model="customFrom" type="datetime-local" /></label>
-        <label class="si-field"><span>To</span><input v-model="customTo" type="datetime-local" /></label>
-        <button class="si-btn primary" type="button" :disabled="!customFrom" @click="run()">Apply</button>
+      <div class="si-stat" title="Different message texts">
+        <span class="value">{{ fmtCompact(report.totals.distinctMessages) }}</span><span class="label">distinct messages</span>
       </div>
-
-      <label class="si-field">
-        <span>Show top</span>
-        <select v-model.number="limit" @change="run()">
-          <option v-for="n in LIMITS" :key="n" :value="n">{{ n }}</option>
-        </select>
-      </label>
-
-      <label class="si-field">
-        <span>Events</span>
-        <select v-model="scope" @change="run()">
-          <option value="generic">Generic syslogd events</option>
-          <option value="all">All events from syslogd</option>
-        </select>
-      </label>
-
-      <div class="si-field">
-        <span>Grouping</span>
-        <label class="si-switch" title="Off: count only messages whose text is identical">
-          <input v-model="similar" type="checkbox" @change="run()" />
-          <span class="track" aria-hidden="true"></span>
-          Group similar messages
-        </label>
+      <div v-if="masked" class="si-stat" title="After grouping similar messages">
+        <span class="value">{{ fmtCompact(report.totals.groups) }}</span><span class="label">patterns</span>
       </div>
-
-      <div class="spacer"></div>
-      <button class="si-btn text" type="button" :disabled="loading" title="Query the database again instead of reusing the last result" @click="run({ refresh: true })">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0012 4a8 8 0 108 8h-2a6 6 0 11-1.76-4.24L13 11h7V4l-2.35 2.35z" /></svg>
-        Refresh
-      </button>
+      <div class="si-stat" title="Nodes, plus senders OpenNMS couldn't match to a node">
+        <span class="value">{{ fmtCompact(report.totals.sources) }}</span><span class="label">sending nodes</span>
+      </div>
+      <div class="si-stat" :title="`Share of all syslog events covered by the top ${report.groups.length} rows`">
+        <span class="value">{{ fmtPercent(topShare) }}</span><span class="label">in top {{ report.groups.length }}</span>
+      </div>
+      <div class="meta" :title="report.totals.cached ? `Results are reused for up to ${Math.round((info?.cacheTtlSeconds ?? 300) / 60)} minutes to spare the database` : ''">
+        {{ fmtDateTime(report.query.from) }} – {{ fmtDateTime(report.query.to) }}
+        <br />
+        {{ report.totals.cached ? `Cached, queried ${fmtAgo(report.query.to)}` : `Query took ${fmtDuration(report.totals.queryMs)}` }}
+      </div>
     </section>
 
     <div v-if="error" class="si-banner error" role="alert">
@@ -88,54 +71,52 @@
       </div>
     </div>
 
-    <div v-if="report && report.totals.cached && !loading" class="si-banner info" role="status">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--si-primary)" d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" /></svg>
-      <div>
-        These results were queried {{ fmtAgo(report.query.to) }} and are reused for up to
-        {{ Math.round((info?.cacheTtlSeconds ?? 300) / 60) }} minutes to spare the database.
-        <a href="#" @click.prevent="run({ refresh: true })">Query again now</a>
-      </div>
-    </div>
-
-    <section v-if="report && report.totals.events > 0" class="si-stats" aria-label="Totals">
-      <div class="si-card si-stat">
-        <div class="label">Syslog events</div>
-        <div class="value">{{ fmtCompact(report.totals.events) }}</div>
-        <div class="sub">{{ rangeText }}</div>
-      </div>
-      <div class="si-card si-stat">
-        <div class="label">Distinct messages</div>
-        <div class="value">{{ fmtCompact(report.totals.distinctMessages) }}</div>
-        <div class="sub">different message texts</div>
-      </div>
-      <div v-if="masked" class="si-card si-stat">
-        <div class="label">Message patterns</div>
-        <div class="value">{{ fmtCompact(report.totals.groups) }}</div>
-        <div class="sub">after grouping similar messages</div>
-      </div>
-      <div class="si-card si-stat">
-        <div class="label">Sending nodes</div>
-        <div class="value">{{ fmtCompact(report.totals.sources) }}</div>
-        <div class="sub">nodes and unknown IPs</div>
-      </div>
-      <div class="si-card si-stat">
-        <div class="label">Top {{ report.groups.length }} share</div>
-        <div class="value">{{ fmtPercent(topShare) }}</div>
-        <div class="sub">of all syslog events in this view</div>
-      </div>
-    </section>
-
     <section class="si-card" aria-live="polite">
-      <div v-if="report && report.totals.events > 0" class="si-results-head">
+      <div class="si-toolbar" aria-label="Report options">
         <div class="si-segmented" role="tablist" aria-label="View">
           <button v-for="t in TABS" :key="t.key" type="button" role="tab" :aria-selected="tab === t.key" :aria-pressed="tab === t.key" @click="tab = t.key">
             {{ t.label }}
           </button>
         </div>
-        <div class="meta">
-          {{ report.totals.cached ? 'Cached result' : `Query took ${fmtDuration(report.totals.queryMs)}` }} ·
-          {{ fmtDateTime(report.query.from) }} – {{ fmtDateTime(report.query.to) }}
+
+        <div class="si-controls">
+          <div class="si-segmented" role="group" aria-label="Time range">
+            <button v-for="r in RANGES" :key="r.key" type="button" :aria-pressed="range === r.key" :title="r.title" :aria-label="r.title" @click="pickRange(r.key)">
+              {{ r.label }}
+            </button>
+            <button v-if="info?.allowEverything !== false" type="button" :aria-pressed="range === 'all'" title="Every stored event; can be slow" @click="pickRange('all')">
+              <i class="warn-dot" aria-hidden="true"></i>Everything
+            </button>
+          </div>
+
+          <label class="si-inline" title="How many rows to show">
+            Top
+            <select v-model.number="limit" @change="run()">
+              <option v-for="n in LIMITS" :key="n" :value="n">{{ n }}</option>
+            </select>
+          </label>
+
+          <select v-model="scope" aria-label="Events" title="Which events to count" @change="run()">
+            <option value="generic">Generic events</option>
+            <option value="all">All syslogd events</option>
+          </select>
+
+          <label class="si-switch" title="Off: count only messages whose text is identical">
+            <input v-model="similar" type="checkbox" @change="run()" />
+            <span class="track" aria-hidden="true"></span>
+            Group similar
+          </label>
+
+          <button class="si-btn icon text" type="button" :disabled="loading" title="Query the database again instead of reusing the last result" aria-label="Refresh" @click="run({ refresh: true })">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0012 4a8 8 0 108 8h-2a6 6 0 11-1.76-4.24L13 11h7V4l-2.35 2.35z" /></svg>
+          </button>
         </div>
+      </div>
+
+      <div v-if="range === 'custom'" class="si-custom-range">
+        <label class="si-inline">From <input v-model="customFrom" type="datetime-local" /></label>
+        <label class="si-inline">To <input v-model="customTo" type="datetime-local" /></label>
+        <button class="si-btn primary" type="button" :disabled="!customFrom" @click="run()">Apply</button>
       </div>
 
       <div v-if="loading" class="si-loading">
@@ -154,7 +135,7 @@
         <p v-if="scope === 'generic'">
           Either OpenNMS received no syslog messages in this period, or every message matched a rule in
           syslogd-configuration and got its own event. Try a longer time range, or switch Events to
-          “All events from syslogd”.
+          “All syslogd events”.
         </p>
         <p v-else>Check that the Syslogd daemon is enabled and that devices send syslog to OpenNMS.</p>
       </div>
@@ -189,18 +170,18 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import MessageTable from './components/MessageTable.vue'
 import Heatmap from './components/Heatmap.vue'
 import { ApiError, exportUrl, getInfo, getReport } from './api'
 import { fmtAgo, fmtBucket, fmtBucketRange, fmtCompact, fmtDateTime, fmtDuration, fmtNumber, fmtPercent } from './format'
 
 const RANGES = [
-  { key: '1h', label: 'Last hour' },
-  { key: '24h', label: '24 hours' },
-  { key: '7d', label: '7 days' },
-  { key: '30d', label: '30 days' },
-  { key: 'custom', label: 'Custom' }
+  { key: '1h', label: '1h', title: 'Last hour' },
+  { key: '24h', label: '24h', title: 'Last 24 hours' },
+  { key: '7d', label: '7d', title: 'Last 7 days' },
+  { key: '30d', label: '30d', title: 'Last 30 days' },
+  { key: 'custom', label: 'Custom', title: 'Choose dates' }
 ]
 const LIMITS = [5, 10, 25, 100, 250]
 const TABS = [
@@ -224,6 +205,8 @@ const loading = ref(false)
 const error = ref(null)
 const confirmOpen = ref(false)
 const cancelBtn = ref(null)
+const exportOpen = ref(false)
+const exportMenu = ref(null)
 let previousRange = '24h'
 let requestSeq = 0
 
@@ -237,7 +220,7 @@ const rangeText = computed(() => {
   const r = RANGES.find((x) => x.key === report.value?.query.range)
   if (report.value?.query.range === 'all') return 'everything stored'
   if (!r || r.key === 'custom') return 'custom range'
-  return r.key === '1h' ? 'in the last hour' : `in the last ${r.label.toLowerCase()}`
+  return `in the ${r.title.toLowerCase()}`
 })
 
 const timeColumns = computed(() => {
@@ -344,8 +327,10 @@ function describeError(e) {
   }
 }
 
-function guardExport(e) {
-  if (!canExport.value) e.preventDefault()
+// Close the export menu on a click outside it or on Escape.
+function closeExportMenu(e) {
+  if (!exportOpen.value) return
+  if (e.type === 'keydown' ? e.key === 'Escape' : !exportMenu.value?.contains(e.target)) exportOpen.value = false
 }
 
 function initCustomRange() {
@@ -357,8 +342,15 @@ function initCustomRange() {
 }
 
 onMounted(async () => {
+  document.addEventListener('click', closeExportMenu)
+  document.addEventListener('keydown', closeExportMenu)
   initCustomRange()
   getInfo().then((i) => { info.value = i }).catch(() => {})
   run()
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', closeExportMenu)
+  document.removeEventListener('keydown', closeExportMenu)
 })
 </script>

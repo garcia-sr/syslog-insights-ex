@@ -54,11 +54,11 @@ with sync_playwright() as p:
     row.click(); print("row-details")
 
     # Heatmaps read best with fewer rows
-    page.locator(".si-filters select").first.select_option("10"); settle(page)
+    page.locator(".si-controls select").first.select_option("10"); settle(page)
     results = page.locator("section.si-card[aria-live]")
 
     # 3. Over time, with a tooltip on the busiest cell
-    page.locator(".si-results-head button", has_text="Over time").click(); time.sleep(0.6)
+    page.locator(".si-toolbar [role=tablist] button", has_text="Over time").click(); time.sleep(0.6)
     results.scroll_into_view_if_needed()
     cells = page.locator(".hm-cell")
     vals = page.evaluate("() => [...document.querySelectorAll('.hm-cell')].map(c => parseInt((c.getAttribute('aria-label')||'0').replace(/[^0-9].*$/,'').replace(/,/g,''))||0)")
@@ -68,13 +68,13 @@ with sync_playwright() as p:
     page.mouse.move(0, 0)
 
     # 4. By node
-    page.locator(".si-results-head button", has_text="By node").click(); time.sleep(0.6)
+    page.locator(".si-toolbar [role=tablist] button", has_text="By node").click(); time.sleep(0.6)
     results.screenshot(path=f"{OUT}/by-node.png"); print("by-node")
 
     # 5. Exact-match mode (grouping off)
-    page.locator(".si-results-head button", has_text="Top messages").click()
+    page.locator(".si-toolbar [role=tablist] button", has_text="Top messages").click()
     page.locator(".si-switch").click(); settle(page, 1)
-    page.screenshot(path=f"{OUT}/exact-mode.png", clip=union([page.locator(".si-stats").bounding_box(), page.locator(".si-table tr.row").nth(4).bounding_box()], 8))
+    page.screenshot(path=f"{OUT}/exact-mode.png", clip=union([page.locator(".si-summary").bounding_box(), page.locator(".si-table tr.row").nth(4).bounding_box()], 8))
     page.locator(".si-switch").click(); settle(page, 1); print("exact-mode")
 
     # 6. "Everything" confirmation
@@ -90,7 +90,7 @@ with sync_playwright() as p:
             toggle = page.locator(sel).first; break
     if toggle:
         toggle.click(); time.sleep(1)
-        page.locator(".si-filters select").first.select_option("25"); settle(page, 1)
+        page.locator(".si-controls select").first.select_option("25"); settle(page, 1)
         page.screenshot(path=f"{OUT}/dark-mode.png")
         print("dark-mode via", toggle.evaluate("e => e.outerHTML.slice(0,120)"))
         toggle.click(); time.sleep(0.5)  # restore light theme
