@@ -641,3 +641,6 @@
 .open-dark .sx .sx-field.incomplete > span, .open-dark .sx .sx-todo strong, .open-dark .sx .sx-todo code.ph {
   color: color-mix(in srgb, var(--sx-sev-critical) 60%, white);
 }
+/* step 3 passed without adding the event definition */
+.sx-stepper li.skipped .dot { border-color: var(--sx-sev-major); color: var(--sx-sev-major); font-weight: 800; }
+.sx-stepper li.skipped .label { color: color-mix(in srgb, var(--sx-sev-major) 80%, var(--sx-text)); }

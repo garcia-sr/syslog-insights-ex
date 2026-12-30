@@ -67,6 +67,9 @@ The builder opens in the **Basic** layout: one step at a time, in order, with a 
 highlights the step you are on. **Next** at the bottom moves on; **Back**, or clicking an earlier step in the bar,
 goes back without losing anything you entered. Steps you haven't reached yet can't be opened, so no step is
 skipped by accident. A step gets a check mark once you have worked through it and moved on with **Next**.
+Step 3 is the exception: it gets a check mark only if you actually added the event definition. Moving on to
+step 4 without adding it (or after changing it since you added it) asks first, because you may just be looking
+around, and then shows step 3 with an orange **!** instead of a check mark.
 
 ![The progress bar of the Basic layout](images/guide/stepper.png)
 
@@ -261,6 +264,16 @@ accident. Editing or deleting definitions is always done on the Event Configurat
 
 ![Saved](images/guide/5-event-saved.png)
 
+In the Basic layout, clicking **Next** without having added the event definition shows a question first:
+
+![Continue without adding the event definition?](images/guide/5c-skip-event.png)
+
+**Stay and add it** (the default) keeps you on step 3. **Continue without adding** goes on to step 4, for example
+when you only want to look at the rule, or install it later. If the rule is installed without its event
+definition, matching messages arrive as events OpenNMS doesn't know (no label, no severity of your choice, no
+alarm). If you added the definition and then changed it, the question says that the changes aren't saved.
+The Advanced layout shows all steps at once and doesn't ask.
+
 ### Step 4: install the Syslogd rule
 
 ![The Syslogd rule, installed](images/guide/6-rule.png)
@@ -327,7 +340,7 @@ another attacker hitting the same target only raises the count:
 | **Back to the report** | Returns to the report, where you left it. Nothing is saved by leaving. |
 | **Basic / Advanced** | Basic goes through the steps one at a time, in order, with a progress bar; Advanced shows the four steps on one page, for experienced users. Remembered in this browser. |
 | **Progress bar** (Basic) | The four steps. The current one is filled; steps you worked through and left with **Next** have a check mark. Click a step you have already reached to go back to it; later steps open only with **Next**. |
-| **Back / Next** (Basic, bottom of the page) | Move one step. Going to step 2 re-runs the test if the expression changed. The last step offers to go back to the report. |
+| **Back / Next** (Basic, bottom of the page) | Move one step. Going to step 2 re-runs the test if the expression changed. Going from step 3 to step 4 without having added the event definition (or with changes made after adding it) asks for confirmation first. The last step offers to go back to the report. |
 
 ### 1. Pick the parts that change
 

@@ -28,17 +28,19 @@
           <li
             v-for="(t, i) in STEPS"
             :key="t"
-            :class="{ current: step === i + 1, done: stepDone(i + 1), locked: i + 1 > reached }"
+            :class="{ current: step === i + 1, done: stepDone(i + 1), skipped: stepSkipped(i + 1), locked: i + 1 > reached }"
           >
             <button
               type="button"
               :aria-current="step === i + 1 ? 'step' : null"
               :disabled="i + 1 > reached"
               :title="i + 1 > reached ? 'Finish the steps before this one first' : ''"
+              :aria-label="stepSkipped(i + 1) ? `${t} (skipped: event definition not added)` : null"
               @click="goTo(i + 1)"
             >
               <span class="dot" aria-hidden="true">
                 <svg v-if="stepDone(i + 1) && step !== i + 1" viewBox="0 0 24 24"><path fill="currentColor" d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" /></svg>
+                <template v-else-if="stepSkipped(i + 1)">!</template>
                 <template v-else>{{ i + 1 }}</template>
               </span>
               <span class="label">{{ t }}</span>
@@ -519,6 +521,33 @@
         <p>Your choices on this page are not saved anywhere yet{{ eventResult && !ruleResult ? ' (the event definition is saved, but the Syslogd rule is not installed)' : '' }}. If you leave now, they are lost.</p>
       </ConfirmDialog>
 
+      <ConfirmDialog
+        :open="confirmSkipEvent"
+        :title="eventResult ? 'Continue with changes not added?' : 'Continue without adding the event definition?'"
+        :confirm-label="eventResult ? 'Continue without adding the changes' : 'Continue without adding'"
+        :cancel-label="eventResult ? 'Stay and add the changes' : 'Stay and add it'"
+        focus-cancel
+        @confirm="confirmSkipEvent = false; goTo(4, { acknowledged: true })"
+        @cancel="confirmSkipEvent = false"
+      >
+        <p v-if="eventResult">
+          You changed the event definition after adding it. The Event Configuration still has the earlier version;
+          the changes on this page are not saved.
+        </p>
+        <p v-else>
+          The event definition for <code>{{ uei }}</code> has not been added to the Event Configuration.
+        </p>
+        <p>
+          That's fine if you are only looking around or want to install the rule later. But if the Syslogd rule is
+          installed without its event definition, matching messages arrive as events OpenNMS doesn't know: no label,
+          no severity of your choice and no alarm.
+        </p>
+        <p v-if="info && !info.admin">
+          Adding it needs the OpenNMS admin role. You can copy or download the event XML in step 3 and send it to an
+          administrator.
+        </p>
+      </ConfirmDialog>
+
       <div v-if="guided" class="sx-step-nav">
         <button v-if="step > 1" class="sx-btn" type="button" @click="goTo(step - 1)">← Back: {{ STEPS[step - 2] }}</button>
         <span class="spacer"></span>
@@ -607,15 +636,25 @@ function setView(v) {
   guided.value = v === 'basic'
   try { localStorage.setItem(VIEW_KEY, v) } catch (e) { /* private mode */ }
 }
-function goTo(n) {
+const confirmSkipEvent = ref(false)
+function goTo(n, { acknowledged = false } = {}) {
   if (n > reached.value + 1) return
+  // Basic: leaving step 3 for the Syslogd rule without having added the event definition needs a confirmation.
+  if (guided.value && n === 4 && step.value !== 4 && !eventAddedCurrent.value && !acknowledged) {
+    confirmSkipEvent.value = true
+    return
+  }
   step.value = n
   reached.value = Math.max(reached.value, n)
   if (n === 2 && regex.value && !testing.value && testedRegex.value !== regex.value) runTest()
   window.scrollTo?.(0, 0)
 }
-/** A check mark only for steps the user has worked through and moved on from with Next. */
-const stepDone = (n) => n < reached.value && n !== step.value
+/** The event definition as it is now was added (not changed since). */
+const eventAddedCurrent = computed(() => !!eventResult.value && lastSaved.value === eventXmlText.value + sourceName.value)
+/** A check mark only for steps the user has worked through and moved on from with Next (step 3: and added). */
+const stepDone = (n) => n < reached.value && n !== step.value && (n !== 3 || eventAddedCurrent.value)
+/** Step 3 passed without adding the event definition (or changed after adding): shown with "!" instead of a check. */
+const stepSkipped = (n) => n === 3 && n < reached.value && n !== step.value && !eventAddedCurrent.value
 
 function setMode(mode) {
   const p = sel.value
