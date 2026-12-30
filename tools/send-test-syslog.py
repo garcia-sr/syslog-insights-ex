@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Send realistic test syslog messages to OpenNMS so Syslog Insights has something to show.
+Send realistic test syslog messages to OpenNMS so Syslog Insights Ex has something to show.
 
 Run it ON a test OpenNMS server (it only uses the Python standard library):
 

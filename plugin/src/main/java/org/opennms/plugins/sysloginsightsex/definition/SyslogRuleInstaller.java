@@ -1,0 +1,261 @@
+package org.opennms.plugins.sysloginsightsex.definition;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Writes Syslogd rules ({@code <ueiMatch>}) into a rule file under {@code etc/syslog/}, makes sure
+ * {@code syslogd-configuration.xml} imports it, and asks Syslogd to reload.
+ *
+ * <p>Safety rules:</p>
+ * <ul>
+ *   <li>Only files this plugin created are changed (they carry {@link #MARKER}); the rule files that ship
+ *       with OpenNMS, or that someone wrote by hand, are never touched.</li>
+ *   <li>A rule with the same UEI as an existing one in the file replaces it, so saving twice does not
+ *       create duplicates.</li>
+ *   <li>Both files are copied to {@code etc/syslog-insights-ex-backups/<time>/} before they change, the
+ *       result must parse as XML, and each file is replaced in one step (write to a temp file, then move).</li>
+ * </ul>
+ */
+public class SyslogRuleInstaller {
+    private static final Logger LOG = LoggerFactory.getLogger(SyslogRuleInstaller.class);
+
+    public static final String MARKER = "Managed by Syslog Insights Ex";
+    public static final Pattern FILE_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,63}");
+    public static final Pattern PARAM_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_.-]{0,63}");
+    public static final Pattern UEI = Pattern.compile("uei\\.opennms\\.org/[A-Za-z0-9_./-]{1,200}");
+    private static final Pattern UEI_MATCH_BLOCK = Pattern.compile("(?s)[ \\t]*<ueiMatch>.*?</ueiMatch>[ \\t]*\\r?\\n?");
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneId.systemDefault());
+
+    /** A rule as the builder page sends it. */
+    public record Rule(String fileName, String uei, String regex, String process, List<String> params) {
+    }
+
+    public record Outcome(String file, boolean fileCreated, boolean ruleReplaced, boolean importAdded, String backupDir) {
+    }
+
+    public record RuleFile(String name, boolean managed, List<String> ueis) {
+    }
+
+    /** Refused because the change would touch a file the plugin does not own. */
+    public static class NotManagedException extends IllegalStateException {
+        public NotManagedException(String message) {
+            super(message);
+        }
+    }
+
+    private final Path etc;
+
+    public SyslogRuleInstaller(String opennmsHome) {
+        this(Path.of(opennmsHome != null && !opennmsHome.isBlank() ? opennmsHome : System.getProperty("opennms.home", "/opt/opennms"), "etc"));
+    }
+
+    SyslogRuleInstaller(Path etc) {
+        this.etc = etc;
+    }
+
+    public Path etc() {
+        return etc;
+    }
+
+    /** The rule files under etc/syslog, with whether this plugin manages them and the UEIs they set. */
+    public List<RuleFile> list() throws IOException {
+        final List<RuleFile> files = new ArrayList<>();
+        final Path dir = etc.resolve("syslog");
+        if (!Files.isDirectory(dir)) {
+            return files;
+        }
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.syslog.xml")) {
+            for (Path p : ds) {
+                final String content = Files.readString(p, StandardCharsets.UTF_8);
+                final List<String> ueis = new ArrayList<>();
+                final Matcher m = Pattern.compile("<uei>\\s*([^<]+?)\\s*</uei>").matcher(content);
+                while (m.find()) {
+                    ueis.add(unescape(m.group(1)));
+                }
+                final String file = p.getFileName().toString();
+                files.add(new RuleFile(file.substring(0, file.length() - ".syslog.xml".length()), content.contains(MARKER), ueis));
+            }
+        }
+        files.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
+        return files;
+    }
+
+    public synchronized Outcome install(Rule rule) throws Exception {
+        validate(rule);
+        final Path syslogDir = etc.resolve("syslog");
+        final Path ruleFile = syslogDir.resolve(rule.fileName() + ".syslog.xml");
+        final Path mainFile = etc.resolve("syslogd-configuration.xml");
+        if (!Files.isRegularFile(mainFile)) {
+            throw new IllegalStateException("Cannot find " + mainFile + ". Is this an OpenNMS server with Syslogd configured?");
+        }
+
+        final boolean exists = Files.exists(ruleFile);
+        final String block = ueiMatch(rule);
+        String content;
+        boolean replaced = false;
+        if (exists) {
+            content = Files.readString(ruleFile, StandardCharsets.UTF_8);
+            if (!content.contains(MARKER)) {
+                throw new NotManagedException("syslog/" + ruleFile.getFileName() + " was not created by Syslog Insights Ex, so it is left alone. Choose another file name.");
+            }
+            final String ueiTag = "<uei>" + escape(rule.uei()) + "</uei>";
+            final Matcher m = UEI_MATCH_BLOCK.matcher(content);
+            final StringBuilder sb = new StringBuilder();
+            while (m.find()) {
+                if (!replaced && m.group().contains(ueiTag)) {
+                    m.appendReplacement(sb, Matcher.quoteReplacement(block));
+                    replaced = true;
+                } else {
+                    m.appendReplacement(sb, Matcher.quoteReplacement(m.group()));
+                }
+            }
+            m.appendTail(sb);
+            content = sb.toString();
+            if (!replaced) {
+                final int end = content.lastIndexOf("</ueiList>");
+                if (end < 0) {
+                    throw new IllegalStateException("syslog/" + ruleFile.getFileName() + " has no <ueiList>; fix or remove the file first.");
+                }
+                content = content.substring(0, end) + block + "    " + content.substring(end);
+            }
+        } else {
+            content = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                    + "<!-- " + MARKER + ". Rules are added and replaced from its definition builder;\n"
+                    + "     hand edits are kept, but keep this comment or the plugin will stop updating the file. -->\n"
+                    + "<syslogd-configuration-group>\n"
+                    + "    <ueiList>\n"
+                    + block
+                    + "    </ueiList>\n"
+                    + "</syslogd-configuration-group>\n";
+        }
+        checkWellFormed(content, "syslog/" + ruleFile.getFileName());
+
+        final String importPath = "syslog/" + rule.fileName() + ".syslog.xml";
+        String main = Files.readString(mainFile, StandardCharsets.UTF_8);
+        final boolean importAdded = !Pattern.compile("<import-file>\\s*" + Pattern.quote(importPath) + "\\s*</import-file>").matcher(main).find();
+        if (importAdded) {
+            final int end = main.lastIndexOf("</syslogd-configuration>");
+            if (end < 0) {
+                throw new IllegalStateException("syslogd-configuration.xml has no closing </syslogd-configuration> tag.");
+            }
+            main = main.substring(0, end) + "    <import-file>" + importPath + "</import-file>\n" + main.substring(end);
+            checkWellFormed(main, "syslogd-configuration.xml");
+        }
+
+        // Back up, then write the rule file before the import so Syslogd never imports a missing file.
+        final Path backup = etc.resolve("syslog-insights-ex-backups").resolve(STAMP.format(Instant.now()));
+        Files.createDirectories(backup);
+        if (exists) {
+            Files.copy(ruleFile, backup.resolve(ruleFile.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+        }
+        if (importAdded) {
+            Files.copy(mainFile, backup.resolve(mainFile.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+        }
+        Files.createDirectories(syslogDir);
+        writeAtomically(ruleFile, content);
+        if (importAdded) {
+            writeAtomically(mainFile, main);
+        }
+        LOG.info("Syslog Insights Ex: {} rule for {} in {} (backup in {})", replaced ? "replaced" : "added", rule.uei(), ruleFile, backup);
+        return new Outcome(importPath, !exists, replaced, importAdded, etc.relativize(backup).toString());
+    }
+
+    static void validate(Rule r) {
+        if (r.fileName() == null || !FILE_NAME.matcher(r.fileName()).matches()) {
+            throw new IllegalArgumentException("Use a file name of letters, digits, - and _ (up to 64 characters), without .syslog.xml.");
+        }
+        if (r.uei() == null || !UEI.matcher(r.uei()).matches()) {
+            throw new IllegalArgumentException("The UEI must start with uei.opennms.org/ and contain only letters, digits and . _ / -");
+        }
+        final Pattern p = RegexTester.compile(r.regex());
+        final int groups = p.matcher("").groupCount();
+        final List<String> params = r.params() == null ? List.of() : r.params();
+        if (params.size() != groups) {
+            throw new IllegalArgumentException("The expression has " + groups + " capture group(s) but " + params.size() + " parameter name(s) were given.");
+        }
+        final Set<String> seen = new HashSet<>();
+        for (String name : params) {
+            if (name == null || !PARAM_NAME.matcher(name).matches()) {
+                throw new IllegalArgumentException("Parameter name '" + name + "' is not valid: start with a letter; use letters, digits, _ . -");
+            }
+            if (MessageTokenizer.RESERVED.contains(name.toLowerCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("'" + name + "' is a parameter Syslogd sets itself; choose another name.");
+            }
+            if (!seen.add(name.toLowerCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("Parameter name '" + name + "' is used twice.");
+            }
+        }
+        if (r.process() != null && !r.process().isBlank()) {
+            RegexTester.compile(r.process());
+        }
+    }
+
+    /** The {@code <ueiMatch>} element, indented for the file. Element order follows the syslogd schema. */
+    public static String ueiMatch(Rule r) {
+        final StringBuilder sb = new StringBuilder("        <ueiMatch>\n");
+        if (r.process() != null && !r.process().isBlank()) {
+            sb.append("            <process-match expression=\"").append(escape(r.process())).append("\"/>\n");
+        }
+        sb.append("            <match type=\"regex\" expression=\"").append(escape(r.regex())).append("\"/>\n");
+        sb.append("            <uei>").append(escape(r.uei())).append("</uei>\n");
+        final List<String> params = r.params() == null ? List.of() : r.params();
+        for (int i = 0; i < params.size(); i++) {
+            sb.append("            <parameter-assignment matching-group=\"").append(i + 1)
+                    .append("\" parameter-name=\"").append(escape(params.get(i))).append("\"/>\n");
+        }
+        return sb.append("        </ueiMatch>\n").toString();
+    }
+
+    private static void checkWellFormed(String xml, String what) {
+        try {
+            final DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
+            f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            f.setExpandEntityReferences(false);
+            f.newDocumentBuilder().parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException(what + " would not be valid XML after the change (" + e.getMessage() + "); nothing was written.");
+        }
+    }
+
+    private static void writeAtomically(Path target, String content) throws IOException {
+        final Path tmp = target.resolveSibling("." + target.getFileName() + ".sx-tmp");
+        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        try {
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    static String escape(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    private static String unescape(String s) {
+        return s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&");
+    }
+}

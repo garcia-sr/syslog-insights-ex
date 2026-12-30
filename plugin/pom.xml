@@ -5,14 +5,14 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>org.opennms.plugins.sysloginsights</groupId>
-        <artifactId>syslog-insights-parent</artifactId>
+        <groupId>org.opennms.plugins.sysloginsightsex</groupId>
+        <artifactId>syslog-insights-ex-parent</artifactId>
         <version>0.1.2-SNAPSHOT</version>
     </parent>
 
-    <artifactId>syslog-insights-plugin</artifactId>
+    <artifactId>syslog-insights-ex-plugin</artifactId>
     <packaging>bundle</packaging>
-    <name>Syslog Insights :: Plugin</name>
+    <name>Syslog Insights Ex :: Plugin</name>
 
     <properties>
         <ui.dir>${project.basedir}/ui</ui.dir>
@@ -73,7 +73,7 @@
                 <configuration>
                     <instructions>
                         <Bundle-SymbolicName>${project.artifactId}</Bundle-SymbolicName>
-                        <Private-Package>org.opennms.plugins.sysloginsights.*</Private-Package>
+                        <Private-Package>org.opennms.plugins.sysloginsightsex.*</Private-Package>
                         <!-- Take resources from target/classes (filtered blueprint + the built web page), not from src. -->
                         <Include-Resource>
                             OSGI-INF=${project.build.outputDirectory}/OSGI-INF,
@@ -81,10 +81,12 @@
                         </Include-Resource>
                         <_noimportjava>true</_noimportjava>
                         <!-- The JAX-RS interface must be visible to OpenNMS' REST whiteboard. -->
-                        <Export-Package>org.opennms.plugins.sysloginsights.rest;version=${project.version}</Export-Package>
+                        <Export-Package>org.opennms.plugins.sysloginsightsex.rest;version=${project.version}</Export-Package>
                         <!-- Wide ranges so one build loads on Meridian 2025/2026 and Horizon 36/37. -->
                         <Import-Package>
                             org.opennms.integration.api.v1.ui;version="[1.0,3)",
+                            org.opennms.integration.api.v1.events;version="[1.0,3)",
+                            org.opennms.integration.api.v1.model;version="[1.0,3)",
                             javax.ws.rs*;version="[2.0,3)",
                             org.slf4j;version="[1.7,3)",
                             *

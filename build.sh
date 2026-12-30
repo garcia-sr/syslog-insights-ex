@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds syslog-insights.kar. Run it on the OpenNMS server (or any Linux/macOS machine with a JDK).
+# Builds syslog-insights-ex.kar. Run it on the OpenNMS server (or any Linux/macOS machine with a JDK).
 #
 #   ./build.sh            build only
 #   ./build.sh --install  build, then copy the .kar into OpenNMS' deploy folder (uses sudo)
@@ -28,16 +28,16 @@ fi
 export MAVEN_OPTS="${MAVEN_OPTS:--Xmx512m}"
 ./mvnw -B -ntp clean install "$@"
 
-kar="$(pwd)/assembly/target/syslog-insights.kar"
+kar="$(pwd)/assembly/target/syslog-insights-ex.kar"
 echo
 echo "Built: $kar"
 
 if $install; then
   deploy="${OPENNMS_HOME:-/opt/opennms}/deploy"
   sudo cp "$kar" "$deploy/"
-  sudo chown --reference="$deploy" "$deploy/syslog-insights.kar" 2>/dev/null || true
+  sudo chown --reference="$deploy" "$deploy/syslog-insights-ex.kar" 2>/dev/null || true
   echo "Copied to $deploy. OpenNMS loads it within a few seconds; no restart needed."
-  echo "Open the web UI and choose Plugins > Syslog Insights."
+  echo "Open the web UI and choose Plugins > Syslog Insights Ex."
 else
   echo "Install with: sudo cp $kar \${OPENNMS_HOME:-/opt/opennms}/deploy/"
 fi

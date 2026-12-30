@@ -1,0 +1,116 @@
+package org.opennms.plugins.sysloginsightsex.rest;
+
+import java.util.List;
+
+import javax.ws.rs.Consumes;
+import javax.ws.rs.DefaultValue;
+import javax.ws.rs.FormParam;
+import javax.ws.rs.GET;
+import javax.ws.rs.POST;
+import javax.ws.rs.Path;
+import javax.ws.rs.Produces;
+import javax.ws.rs.QueryParam;
+import javax.ws.rs.core.Context;
+import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Response;
+import javax.ws.rs.core.SecurityContext;
+
+/**
+ * Published at {@code /opennms/rest/syslog-insights-ex} through OpenNMS' OSGi REST whiteboard
+ * ({@code application-path=/rest}), so the usual OpenNMS login and session apply.
+ */
+@Path("/syslog-insights-ex")
+public interface SyslogInsightsRestService {
+
+    /** Plugin version, settings, and cheap table statistics for the "everything" warning. */
+    @GET
+    @Path("/info")
+    @Produces(MediaType.APPLICATION_JSON)
+    Response info();
+
+    /**
+     * @param range    1h, 24h, 7d, 30d, custom or all
+     * @param from     custom range start, epoch milliseconds
+     * @param to       custom range end, epoch milliseconds
+     * @param grouping pattern (similar messages together) or exact
+     * @param scope    generic (uei.opennms.org/syslogd/...) or all (every event from syslogd)
+     * @param limit    number of message groups to return (1-1000)
+     * @param confirm  must be true for range=all
+     * @param refresh  true to bypass the result cache
+     */
+    @GET
+    @Path("/report")
+    @Produces(MediaType.APPLICATION_JSON)
+    Response report(@QueryParam("range") @DefaultValue("24h") String range,
+                    @QueryParam("from") Long from,
+                    @QueryParam("to") Long to,
+                    @QueryParam("grouping") @DefaultValue("pattern") String grouping,
+                    @QueryParam("scope") @DefaultValue("generic") String scope,
+                    @QueryParam("limit") @DefaultValue("25") int limit,
+                    @QueryParam("confirm") @DefaultValue("false") boolean confirm,
+                    @QueryParam("refresh") @DefaultValue("false") boolean refresh);
+
+    /**
+     * Same parameters as {@link #report}, plus the file format (csv or xlsx) and the time zone dates are
+     * written in (an IANA name such as Europe/Madrid; defaults to the server's zone).
+     */
+    @GET
+    @Path("/export")
+    Response export(@QueryParam("format") @DefaultValue("xlsx") String format,
+                    @QueryParam("tz") String timeZone,
+                    @QueryParam("range") @DefaultValue("24h") String range,
+                    @QueryParam("from") Long from,
+                    @QueryParam("to") Long to,
+                    @QueryParam("grouping") @DefaultValue("pattern") String grouping,
+                    @QueryParam("scope") @DefaultValue("generic") String scope,
+                    @QueryParam("limit") @DefaultValue("25") int limit,
+                    @QueryParam("confirm") @DefaultValue("false") boolean confirm);
+
+    // --- definition builder ------------------------------------------------------------------
+
+    /** Whether the user may install rules, and the Syslogd rule files that exist. */
+    @GET
+    @Path("/definition/info")
+    @Produces(MediaType.APPLICATION_JSON)
+    Response definitionInfo(@Context SecurityContext security);
+
+    /** The example message split into variable parts, words and literal text, each with a regex. */
+    @GET
+    @Path("/definition/tokens")
+    @Produces(MediaType.APPLICATION_JSON)
+    Response tokens(@QueryParam("message") String message);
+
+    /**
+     * Runs a regex against the distinct messages of the report for the same scope and time range.
+     *
+     * @param sample the row's example message; messages with the same pattern should match
+     */
+    @POST
+    @Path("/definition/test")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    @Produces(MediaType.APPLICATION_JSON)
+    Response testRegex(@FormParam("regex") String regex,
+                       @FormParam("sample") String sample,
+                       @FormParam("range") @DefaultValue("24h") String range,
+                       @FormParam("from") Long from,
+                       @FormParam("to") Long to,
+                       @FormParam("scope") @DefaultValue("generic") String scope,
+                       @FormParam("confirm") @DefaultValue("false") boolean confirm);
+
+    /**
+     * Admins only: adds (or replaces, by UEI) a rule in etc/syslog/{file}.syslog.xml, imports that file from
+     * syslogd-configuration.xml, and reloads Syslogd.
+     *
+     * @param params parameter names for capture groups 1..n, in order
+     */
+    @POST
+    @Path("/definition/syslog")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    @Produces(MediaType.APPLICATION_JSON)
+    Response installSyslogRule(@Context SecurityContext security,
+                               @FormParam("file") String file,
+                               @FormParam("uei") String uei,
+                               @FormParam("regex") String regex,
+                               @FormParam("process") String process,
+                               @FormParam("param") List<String> params);
+}

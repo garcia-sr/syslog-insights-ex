@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Resource monitor for the Syslog Insights load test. Runs on the OpenNMS VM.
+# Resource monitor for the Syslog Insights Ex load test. Runs on the OpenNMS VM.
 #   metrics.csv  one row every 5 s
 #   top.log      `top` snapshot every 60 s (what htop would show)
 #   STOP         created when a safety limit is hit; the sender polls for it

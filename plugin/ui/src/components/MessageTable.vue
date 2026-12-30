@@ -1,6 +1,6 @@
 <template>
-  <div class="si-table-wrap">
-    <table class="si-table">
+  <div class="sx-table-wrap">
+    <table class="sx-table">
       <thead>
         <tr>
           <th class="chev"><span class="visually-hidden">Expand</span></th>
@@ -33,18 +33,18 @@
               <MessageText :text="g.key" :masked="masked" />
               <div v-if="masked && g.variants > 1" class="example" :title="g.sample">e.g. {{ g.sample }}</div>
             </td>
-            <td class="si-count num">
+            <td class="sx-count num">
               <div class="n">{{ fmtNumber(g.count) }}</div>
-              <div class="si-bar" aria-hidden="true"><div :style="{ width: barWidth(g.count) }"></div></div>
+              <div class="sx-bar" aria-hidden="true"><div :style="{ width: barWidth(g.count) }"></div></div>
             </td>
             <td class="num">{{ fmtPercent(g.percent) }}</td>
             <td class="num">{{ fmtNumber(g.sources) }}</td>
             <td>
-              <div class="si-sevs">
-                <span v-for="(n, sev) in g.severities" :key="sev" class="si-sev" :class="ONMS_SEVERITY[sev] || 'other'" :title="`${fmtNumber(n)} ${sev}`">
+              <div class="sx-sevs">
+                <span v-for="(n, sev) in g.severities" :key="sev" class="sx-sev" :class="ONMS_SEVERITY[sev] || 'other'" :title="`${fmtNumber(n)} ${sev}`">
                   <i></i>{{ sev }}
                 </span>
-                <span v-if="Object.keys(g.otherUeis).length" class="si-sev other" :title="Object.keys(g.otherUeis).join('\n')">
+                <span v-if="Object.keys(g.otherUeis).length" class="sx-sev other" :title="Object.keys(g.otherUeis).join('\n')">
                   <i></i>{{ Object.keys(g.otherUeis).length }} other UEI{{ Object.keys(g.otherUeis).length > 1 ? 's' : '' }}
                 </span>
               </div>
@@ -52,13 +52,18 @@
             <td class="muted" :title="fmtDateTime(g.lastSeen)" style="white-space: nowrap">{{ fmtAgo(g.lastSeen) }}</td>
             <td><Sparkline :values="g.series" /></td>
           </tr>
-          <tr v-if="open.has(g.rank)" class="si-details">
+          <tr v-if="open.has(g.rank)" class="sx-details">
             <td colspan="9">
               <div class="grid">
                 <div class="example">
                   <div class="example-head">
                     <h3>{{ masked ? 'Example message' : 'Message' }}</h3>
-                    <CopyButton :text="g.sample" what="message" />
+                    <span class="actions">
+                      <CopyButton :text="g.sample" what="message" />
+                      <button class="sx-btn primary small" type="button" title="Build a Syslogd rule and an event definition for this message" @click.stop="emit('define', g)">
+                        Create definition
+                      </button>
+                    </span>
                   </div>
                   <div class="raw">{{ g.sample }}</div>
                 </div>
@@ -141,6 +146,8 @@ const props = defineProps({
   masked: { type: Boolean, default: true }
 })
 
+const emit = defineEmits(['define'])
+
 const open = reactive(new Set())
 watch(() => props.groups, () => open.clear())
 
@@ -163,5 +170,5 @@ function toggle(rank) {
 </script>
 
 <style>
-.si .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sx .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

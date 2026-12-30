@@ -1,7 +1,7 @@
 <template>
   <button
     type="button"
-    class="si-copy"
+    class="sx-copy"
     :class="state"
     :title="state === 'failed' ? 'Copy failed: select the text and press Ctrl+C / ⌘C' : `Copy ${what}`"
     :aria-label="`Copy ${what}`"

@@ -1,17 +1,24 @@
-# Syslog Insights for OpenNMS
+# Syslog Insights Ex for OpenNMS
 
 When Syslogd receives a message that no rule in `syslogd-configuration` matches, OpenNMS files it as a generic
 event (`uei.opennms.org/syslogd/<facility>/<severity>`). The text is only visible by opening each event. On a busy
 system thousands of these pile up, and real problems get lost in the noise.
 
-Syslog Insights adds a **Plugins → Syslog Insights** page to the OpenNMS web UI. It groups those events by what
+Syslog Insights Ex adds a **Plugins → Syslog Insights Ex** page to the OpenNMS web UI. It groups those events by what
 the message says and counts them, so you can see in a few seconds which messages flood the system, which
 devices send them, and when.
 
-![Syslog Insights inside the OpenNMS web UI](docs/images/overview.png)
+![Syslog Insights Ex inside the OpenNMS web UI](docs/images/overview.png)
 
 Each frequent message on the list is a candidate for a `syslogd-configuration` rule (its own UEI, alarm data,
-or discard), which is the long-term fix for the noise.
+or discard), which is the long-term fix for the noise. **Syslog Insights Ex** builds that rule for you: pick a
+message, choose which parts change, test the regular expression on your stored messages, and add the Syslogd rule
+and the event definition (with an optional alarm) to the server in two clicks. See
+[Creating a definition](#creating-a-definition).
+
+> **Syslog Insights Ex is an experimental fork of Syslog Insights.** It needs **Horizon 36 or Meridian 2026 or
+> later**, because those versions keep event definitions in the database and offer the Event Configuration API
+> it uses. It installs alongside the original plugin (different name, menu entry, REST path and settings file).
 
 ## A tour of the page
 
@@ -129,7 +136,40 @@ its oldest event is. The query is stopped automatically after 180 seconds (confi
 The page follows the OpenNMS theme, including dark mode (the light/dark button in the header). In dark mode the heatmap colors are reversed, so
 lighter means more events:
 
-![Syslog Insights in dark mode](docs/images/dark-mode.png)
+![Syslog Insights Ex in dark mode](docs/images/dark-mode.png)
+
+### Creating a definition
+
+Expand a row and click **Create definition**. The page that opens walks through four steps:
+
+![The definition builder](docs/images/builder.png)
+
+1. **Pick the parts that change.** The message is shown part by part. Addresses, interfaces, numbers and the
+   like are already recognized. Click any part and choose **Exact text** (must match as is), **Any value** (may
+   differ, not stored) or **Parameter** (stored on the event under the name you give it, ready for the log
+   message, alarm key or notifications). A part can also match **anything to the end** of the message.
+2. **Check the regular expression.** The expression is built to be cheap for Syslogd: anchored with `^` and `$`,
+   literal text escaped, and each variable part limited to the characters it can contain (for example
+   `\d{1,3}(?:\.\d{1,3}){3}` for an IPv4 address) rather than a lazy `.*?`. **Test against stored messages** runs
+   it the way Syslogd does on the messages of the current report and shows how many in the row match, whether
+   it also catches other messages, how long it takes per message, and the values each parameter would get. A
+   runaway expression is stopped after 50 ms. You can also edit the expression by hand, and limit the rule to the
+   message's process name (for Cisco devices, the `%FACILITY-SEVERITY-MNEMONIC`).
+3. **Event definition.** UEI, label, severity, log message (with `%parm[name]%` for parameters) and description,
+   all pre-filled. Switch on **Raise an alarm** to add alarm data: problem, resolution (with the clear key of the
+   problem it clears) or problem without resolution, and a reduction key built from the parameters. **Add to
+   Event Configuration** saves it in an event source you name (default `SyslogInsightsEx`) through OpenNMS' own
+   Event Configuration API, so OpenNMS checks the user's permissions and uses the definition right away; it then
+   also appears on the **Event Configuration** page. Saving the same UEI again updates it instead of adding a copy.
+4. **Syslogd rule.** **Install on this server** (OpenNMS admins only) writes the `<ueiMatch>` into
+   `etc/syslog/<file>.syslog.xml`, adds the `<import-file>` to `syslogd-configuration.xml` if needed, and reloads
+   Syslogd, which confirms in about a second. The plugin only ever changes rule files it created itself (they
+   carry a "Managed by Syslog Insights Ex" comment); a rule with the same UEI replaces the old one; both files are
+   copied to `etc/syslog-insights-ex-backups/<date-time>/` before any change.
+
+Every step can also be copied or downloaded instead, for review or for a server where you don't want the plugin
+to make changes. Add the event definition before the Syslogd rule, so new events have a label and severity from
+the start. Syslogd uses the first rule that matches, so a rule in a file imported earlier wins.
 
 ## Supported versions
 
@@ -137,20 +177,20 @@ lighter means more events:
 |---|---|---|
 | Horizon 36 | 17, 21 | Tested on 36.0.6 with OpenJDK 21, PostgreSQL 16 |
 | Horizon 37 | 17, 21 | Expected to work; not yet tested |
-| Meridian 2025 | 17 | Expected to work; not yet tested |
 | Meridian 2026 | 17, 21 | Expected to work; not yet tested |
+| Meridian 2025, Horizon 35 and older | | Not supported: no Event Configuration API (use the original Syslog Insights) |
 
 ## Download
 
 The ready-made plugin file is on the repository's **Releases** page: open the latest release and download
-`syslog-insights.kar` (and, to check the download, `syslog-insights.kar.sha256`). The current release,
-**0.1.1, is built and tested for Horizon 36.0.6**. There is one file for all the
+`syslog-insights-ex.kar` (and, to check the download, `syslog-insights-ex.kar.sha256`). There is no Ex release yet; build it as described
+below. There is one file for all the
 [supported versions](#supported-versions) above, and nothing to build. Then follow [Install and uninstall](#install-and-uninstall).
 
 To check the download on the server:
 
 ```bash
-sha256sum -c syslog-insights.kar.sha256
+sha256sum -c syslog-insights-ex.kar.sha256
 ```
 
 If you'd rather build it yourself, from the source, read on.
@@ -165,12 +205,12 @@ Build on the OpenNMS server itself (or any Linux/macOS machine). You need:
 - **Internet access** during the build.
 
 ```bash
-git clone <this repository> syslog-insights
-cd syslog-insights
+git clone <this repository> syslog-insights-ex
+cd syslog-insights-ex
 ./build.sh --install
 ```
 
-Then open the OpenNMS web UI and choose **Plugins → Syslog Insights**.
+Then open the OpenNMS web UI and choose **Plugins → Syslog Insights Ex**.
 
 ### What the build does
 
@@ -182,7 +222,7 @@ framework the OpenNMS UI uses). OpenNMS cannot load either directly: it loads on
 1. Downloads the libraries the code needs (into `~/.m2`).
 2. Downloads Node.js into `plugin/ui/node` and builds the web page.
 3. Compiles the Java code and runs the tests.
-4. Packages everything into `assembly/target/syslog-insights.kar`.
+4. Packages everything into `assembly/target/syslog-insights-ex.kar`.
 
 You don't install Maven: `./mvnw` (the *Maven Wrapper*) downloads the right version on first use. `build.sh`
 just runs `./mvnw clean install` with sensible memory settings, and with `--install` copies the `.kar` into
@@ -190,19 +230,19 @@ just runs `./mvnw clean install` with sensible memory settings, and with `--inst
 
 ## Install and uninstall
 
-Use the downloaded `syslog-insights.kar`, or the one you built (`assembly/target/syslog-insights.kar`):
+Use the downloaded `syslog-insights-ex.kar`, or the one you built (`assembly/target/syslog-insights-ex.kar`):
 
 ```bash
-sudo cp syslog-insights.kar /opt/opennms/deploy/                     # install or upgrade; no restart
-sudo rm /opt/opennms/deploy/syslog-insights.kar                      # uninstall
+sudo cp syslog-insights-ex.kar /opt/opennms/deploy/                     # install or upgrade; no restart
+sudo rm /opt/opennms/deploy/syslog-insights-ex.kar                      # uninstall
 ```
 
 OpenNMS watches the `deploy` folder and loads or unloads the plugin within seconds. To check its state, open
-the Karaf shell (`ssh -p 8101 admin@localhost`) and run `feature:list | grep syslog-insights`.
+the Karaf shell (`ssh -p 8101 admin@localhost`) and run `feature:list | grep syslog-insights-ex`.
 
 ## Settings
 
-The defaults suit most installations. To change them, create `/opt/opennms/etc/org.opennms.plugins.sysloginsights.cfg`;
+The defaults suit most installations. To change them, create `/opt/opennms/etc/org.opennms.plugins.sysloginsightsex.cfg`;
 changes apply within seconds, without a restart:
 
 ```properties

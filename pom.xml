@@ -4,11 +4,11 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>org.opennms.plugins.sysloginsights</groupId>
-    <artifactId>syslog-insights-parent</artifactId>
+    <groupId>org.opennms.plugins.sysloginsightsex</groupId>
+    <artifactId>syslog-insights-ex-parent</artifactId>
     <version>0.1.2-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>Syslog Insights :: Parent</name>
+    <name>Syslog Insights Ex :: Parent</name>
     <description>OpenNMS plugin that summarizes generic syslogd events by message.</description>
 
     <modules>

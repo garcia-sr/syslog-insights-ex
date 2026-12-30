@@ -1,5 +1,5 @@
 <template>
-  <div class="si-heatmap">
+  <div class="sx-heatmap">
     <div class="hm" :style="{ gridTemplateColumns: `minmax(12rem, 26rem) repeat(${columns.length}, minmax(1.25rem, ${maxColumn}))` }" role="grid" :aria-label="ariaLabel">
       <template v-for="(row, r) in rows" :key="r">
         <div class="hm-label" role="rowheader" :title="row.title">
@@ -22,16 +22,16 @@
       <div v-for="(col, c) in columns" :key="'c' + c" class="hm-col" :class="{ blank: !col.showLabel }" :title="col.title">{{ col.label }}</div>
     </div>
 
-    <div class="si-legend" aria-hidden="true">
+    <div class="sx-legend" aria-hidden="true">
       <span>Fewer</span>
-      <div class="ramp"><span v-for="i in 7" :key="i" :style="{ background: `var(--si-seq-${i})` }"></span></div>
+      <div class="ramp"><span v-for="i in 7" :key="i" :style="{ background: `var(--sx-seq-${i})` }"></span></div>
       <span>More events (log scale, max {{ fmtNumber(max) }})</span>
       <span style="margin-left: 1rem; display: inline-flex; align-items: center; gap: 0.375rem">
-        <span class="ramp"><span style="background: var(--si-seq-0)"></span></span> None
+        <span class="ramp"><span style="background: var(--sx-seq-0)"></span></span> None
       </span>
     </div>
 
-    <div v-if="tip" ref="tipEl" class="si-tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">
+    <div v-if="tip" ref="tipEl" class="sx-tooltip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">
       <strong>{{ fmtNumber(tip.value) }}</strong> events<br />
       <span>{{ tip.column }}</span>
       <div class="t-msg">#{{ tip.rank }} {{ tip.message }}</div>
@@ -58,9 +58,9 @@ const max = computed(() => Math.max(1, ...props.rows.flatMap((r) => r.values)))
 // Log scale: syslog volumes are heavy-tailed, and on a linear scale one noisy message turns every
 // other cell pale. Seven steps of a single blue ramp; zero is its own neutral cell.
 function color(v) {
-  if (!v) return 'var(--si-seq-0)'
+  if (!v) return 'var(--sx-seq-0)'
   const step = 1 + Math.min(6, Math.floor((7 * Math.log1p(v)) / Math.log1p(max.value)))
-  return `var(--si-seq-${step})`
+  return `var(--sx-seq-${step})`
 }
 
 const tip = ref(null)

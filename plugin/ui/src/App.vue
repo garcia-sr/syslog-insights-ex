@@ -1,13 +1,21 @@
 <template>
-  <div class="si">
-    <header class="si-header">
+  <div class="sx">
+    <DefinitionBuilder
+      v-if="builder"
+      :group="builder"
+      :report-params="lastParams || buildParams()"
+      :range-label="rangeText"
+      @close="closeBuilder"
+    />
+    <template v-else>
+    <header class="sx-header">
       <div>
-        <h1>Syslog Insights</h1>
+        <h1>Syslog Insights Ex</h1>
         <p>Generic syslog events, grouped by message, noisiest first.</p>
       </div>
-      <div ref="exportMenu" class="si-menu">
+      <div ref="exportMenu" class="sx-menu">
         <button
-          class="si-btn icon"
+          class="sx-btn icon"
           type="button"
           :disabled="!canExport"
           aria-haspopup="menu"
@@ -19,7 +27,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z" /></svg>
           <svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 10l5 5 5-5z" /></svg>
         </button>
-        <div v-if="exportOpen" class="si-menu-list" role="menu" @keydown.esc="exportOpen = false">
+        <div v-if="exportOpen" class="sx-menu-list" role="menu" @keydown.esc="exportOpen = false">
           <a role="menuitem" :href="exportUrl('xlsx', lastParams)" @click="exportOpen = false">
             Excel <span class="muted">.xlsx</span>
           </a>
@@ -30,20 +38,20 @@
       </div>
     </header>
 
-    <section v-if="report && report.totals.events > 0" class="si-card si-summary" aria-label="Totals">
-      <div class="si-stat" :title="rangeText">
+    <section v-if="report && report.totals.events > 0" class="sx-card sx-summary" aria-label="Totals">
+      <div class="sx-stat" :title="rangeText">
         <span class="value">{{ fmtCompact(report.totals.events) }}</span><span class="label">syslog events</span>
       </div>
-      <div class="si-stat" title="Different message texts">
+      <div class="sx-stat" title="Different message texts">
         <span class="value">{{ fmtCompact(report.totals.distinctMessages) }}</span><span class="label">distinct messages</span>
       </div>
-      <div v-if="masked" class="si-stat" title="After grouping similar messages">
+      <div v-if="masked" class="sx-stat" title="After grouping similar messages">
         <span class="value">{{ fmtCompact(report.totals.groups) }}</span><span class="label">patterns</span>
       </div>
-      <div class="si-stat" title="Nodes, plus senders OpenNMS couldn't match to a node">
+      <div class="sx-stat" title="Nodes, plus senders OpenNMS couldn't match to a node">
         <span class="value">{{ fmtCompact(report.totals.sources) }}</span><span class="label">sending nodes</span>
       </div>
-      <div class="si-stat" :title="`Share of all syslog events covered by the top ${report.groups.length} rows`">
+      <div class="sx-stat" :title="`Share of all syslog events covered by the top ${report.groups.length} rows`">
         <span class="value">{{ fmtPercent(topShare) }}</span><span class="label">in top {{ report.groups.length }}</span>
       </div>
       <div class="meta" :title="report.totals.cached ? `Results are reused for up to ${Math.round((info?.cacheTtlSeconds ?? 300) / 60)} minutes to spare the database` : ''">
@@ -53,8 +61,8 @@
       </div>
     </section>
 
-    <div v-if="error" class="si-banner error" role="alert">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--si-sev-critical)" d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" /></svg>
+    <div v-if="error" class="sx-banner error" role="alert">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--sx-sev-critical)" d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" /></svg>
       <div>
         <strong>{{ error.title }}</strong>
         {{ error.message }}
@@ -62,7 +70,7 @@
       </div>
     </div>
 
-    <div v-if="report?.totals.truncated" class="si-banner caution" role="status">
+    <div v-if="report?.totals.truncated" class="sx-banner caution" role="status">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z" /></svg>
       <div>
         <strong>Partial result</strong>
@@ -71,16 +79,16 @@
       </div>
     </div>
 
-    <section class="si-card" aria-live="polite">
-      <div class="si-toolbar" aria-label="Report options">
-        <div class="si-segmented" role="tablist" aria-label="View">
+    <section class="sx-card" aria-live="polite">
+      <div class="sx-toolbar" aria-label="Report options">
+        <div class="sx-segmented" role="tablist" aria-label="View">
           <button v-for="t in TABS" :key="t.key" type="button" role="tab" :aria-selected="tab === t.key" :aria-pressed="tab === t.key" @click="tab = t.key">
             {{ t.label }}
           </button>
         </div>
 
-        <div class="si-controls">
-          <div class="si-segmented" role="group" aria-label="Time range">
+        <div class="sx-controls">
+          <div class="sx-segmented" role="group" aria-label="Time range">
             <button v-for="r in RANGES" :key="r.key" type="button" :aria-pressed="range === r.key" :title="r.title" :aria-label="r.title" @click="pickRange(r.key)">
               {{ r.label }}
             </button>
@@ -89,7 +97,7 @@
             </button>
           </div>
 
-          <label class="si-inline" title="How many rows to show">
+          <label class="sx-inline" title="How many rows to show">
             Top
             <select v-model.number="limit" @change="run()">
               <option v-for="n in LIMITS" :key="n" :value="n">{{ n }}</option>
@@ -101,36 +109,36 @@
             <option value="all">All syslogd events</option>
           </select>
 
-          <label class="si-switch" title="Off: count only messages whose text is identical">
+          <label class="sx-switch" title="Off: count only messages whose text is identical">
             <input v-model="similar" type="checkbox" @change="run()" />
             <span class="track" aria-hidden="true"></span>
             Group similar
           </label>
 
-          <button class="si-btn icon text" type="button" :disabled="loading" title="Query the database again instead of reusing the last result" aria-label="Refresh" @click="run({ refresh: true })">
+          <button class="sx-btn icon text" type="button" :disabled="loading" title="Query the database again instead of reusing the last result" aria-label="Refresh" @click="run({ refresh: true })">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0012 4a8 8 0 108 8h-2a6 6 0 11-1.76-4.24L13 11h7V4l-2.35 2.35z" /></svg>
           </button>
         </div>
       </div>
 
-      <div v-if="range === 'custom'" class="si-custom-range">
-        <label class="si-inline">From <input v-model="customFrom" type="datetime-local" /></label>
-        <label class="si-inline">To <input v-model="customTo" type="datetime-local" /></label>
-        <button class="si-btn primary" type="button" :disabled="!customFrom" @click="run()">Apply</button>
+      <div v-if="range === 'custom'" class="sx-custom-range">
+        <label class="sx-inline">From <input v-model="customFrom" type="datetime-local" /></label>
+        <label class="sx-inline">To <input v-model="customTo" type="datetime-local" /></label>
+        <button class="sx-btn primary" type="button" :disabled="!customFrom" @click="run()">Apply</button>
       </div>
 
-      <div v-if="loading" class="si-loading">
-        <div class="si-spinner" aria-hidden="true"></div>
+      <div v-if="loading" class="sx-loading">
+        <div class="sx-spinner" aria-hidden="true"></div>
         <span>{{ range === 'all' ? 'Reading every stored syslog event. This can take a while…' : 'Counting syslog messages…' }}</span>
       </div>
 
       <template v-else-if="report && report.totals.events > 0">
-        <MessageTable v-if="tab === 'table'" :groups="report.groups" :masked="masked" />
+        <MessageTable v-if="tab === 'table'" :groups="report.groups" :masked="masked" @define="openBuilder" />
         <Heatmap v-else-if="tab === 'time'" :rows="heatRows('series')" :columns="timeColumns" aria-label="Events per message over time" />
         <Heatmap v-else :rows="heatRows('sourceCounts')" :columns="nodeColumns" max-column="6rem" aria-label="Events per message by node" />
       </template>
 
-      <div v-else-if="report" class="si-empty">
+      <div v-else-if="report" class="sx-empty">
         <h2>No {{ scope === 'generic' ? 'generic ' : '' }}syslog events in this time range</h2>
         <p v-if="scope === 'generic'">
           Either OpenNMS received no syslog messages in this period, or every message matched a rule in
@@ -141,13 +149,13 @@
       </div>
     </section>
 
-    <div v-if="confirmOpen" class="si-overlay" @click.self="confirmOpen = false" @keydown.esc="confirmOpen = false">
-      <div class="si-dialog" role="alertdialog" aria-modal="true" aria-labelledby="si-confirm-title" aria-describedby="si-confirm-body">
+    <div v-if="confirmOpen" class="sx-overlay" @click.self="confirmOpen = false" @keydown.esc="confirmOpen = false">
+      <div class="sx-dialog" role="alertdialog" aria-modal="true" aria-labelledby="sx-confirm-title" aria-describedby="sx-confirm-body">
         <header>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z" /></svg>
-          <h2 id="si-confirm-title">Report on every stored event?</h2>
+          <h2 id="sx-confirm-title">Report on every stored event?</h2>
         </header>
-        <div id="si-confirm-body" class="body">
+        <div id="sx-confirm-body" class="body">
           <p>
             This reads all syslog events in the database instead of one time range. On a large installation it can
             take minutes and put noticeable load on PostgreSQL, which slows OpenNMS down while it runs if the
@@ -161,11 +169,12 @@
           <p>Proceed at your own risk; a quiet period is the best time to run it.</p>
         </div>
         <footer>
-          <button ref="cancelBtn" class="si-btn" type="button" @click="confirmOpen = false">Cancel</button>
-          <button class="si-btn primary" type="button" @click="confirmEverything">Run anyway</button>
+          <button ref="cancelBtn" class="sx-btn" type="button" @click="confirmOpen = false">Cancel</button>
+          <button class="sx-btn primary" type="button" @click="confirmEverything">Run anyway</button>
         </footer>
       </div>
     </div>
+    </template>
   </div>
 </template>
 
@@ -173,6 +182,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import MessageTable from './components/MessageTable.vue'
 import Heatmap from './components/Heatmap.vue'
+import DefinitionBuilder from './components/DefinitionBuilder.vue'
 import { ApiError, exportUrl, getInfo, getReport } from './api'
 import { fmtAgo, fmtBucket, fmtBucketRange, fmtCompact, fmtDateTime, fmtDuration, fmtNumber, fmtPercent } from './format'
 
@@ -207,6 +217,19 @@ const confirmOpen = ref(false)
 const cancelBtn = ref(null)
 const exportOpen = ref(false)
 const exportMenu = ref(null)
+// The row the definition builder is open for; null shows the report.
+const builder = ref(null)
+let reportScroll = 0
+
+function openBuilder(group) {
+  reportScroll = window.scrollY || 0
+  builder.value = group
+}
+
+function closeBuilder() {
+  builder.value = null
+  nextTick(() => window.scrollTo?.(0, reportScroll))
+}
 let previousRange = '24h'
 let requestSeq = 0
 
@@ -321,7 +344,7 @@ function describeError(e) {
         return { title: 'Not allowed', message: 'Your OpenNMS session may have expired, or your user lacks REST access. Reload the page and log in again.', retry: false }
       }
       if (e.status === 404) {
-        return { title: 'Plugin service not found', message: 'The Syslog Insights REST service is not running. Check the bundle state in the Karaf shell (feature:list | grep syslog).', retry: true }
+        return { title: 'Plugin service not found', message: 'The Syslog Insights Ex REST service is not running. Check the bundle state in the Karaf shell (feature:list | grep syslog).', retry: true }
       }
       return { title: 'The report failed', message: e.message, retry: true }
   }

@@ -1,8 +1,8 @@
 {
-  "name": "syslog-insights-ui",
+  "name": "syslog-insights-ex-ui",
   "private": true,
   "version": "0.1.0",
-  "description": "Syslog Insights page for the OpenNMS Plugins menu. Built by Maven; see ../../README.md.",
+  "description": "Syslog Insights Ex page for the OpenNMS Plugins menu. Built by Maven; see ../../README.md.",
   "type": "module",
   "scripts": {
     "build": "vite build"

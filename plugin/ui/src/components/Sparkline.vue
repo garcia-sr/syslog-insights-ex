@@ -1,5 +1,5 @@
 <template>
-  <svg class="si-spark" :width="width" :height="height" :viewBox="`0 0 ${width} ${height}`" role="img" :aria-label="label">
+  <svg class="sx-spark" :width="width" :height="height" :viewBox="`0 0 ${width} ${height}`" role="img" :aria-label="label">
     <path class="area" :d="area" />
     <path class="line" :d="line" />
   </svg>

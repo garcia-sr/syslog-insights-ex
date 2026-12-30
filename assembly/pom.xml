@@ -5,26 +5,26 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>org.opennms.plugins.sysloginsights</groupId>
-        <artifactId>syslog-insights-parent</artifactId>
+        <groupId>org.opennms.plugins.sysloginsightsex</groupId>
+        <artifactId>syslog-insights-ex-parent</artifactId>
         <version>0.1.2-SNAPSHOT</version>
     </parent>
 
-    <!-- Produces syslog-insights.kar: drop it into ${OPENNMS_HOME}/deploy to install. -->
-    <artifactId>syslog-insights</artifactId>
+    <!-- Produces syslog-insights-ex.kar: drop it into ${OPENNMS_HOME}/deploy to install. -->
+    <artifactId>syslog-insights-ex</artifactId>
     <packaging>kar</packaging>
-    <name>Syslog Insights :: KAR</name>
+    <name>Syslog Insights Ex :: KAR</name>
 
     <dependencies>
         <dependency>
             <groupId>${project.groupId}</groupId>
-            <artifactId>syslog-insights-plugin</artifactId>
+            <artifactId>syslog-insights-ex-plugin</artifactId>
             <version>${project.version}</version>
         </dependency>
     </dependencies>
 
     <build>
-        <finalName>syslog-insights</finalName>
+        <finalName>syslog-insights-ex</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.karaf.tooling</groupId>

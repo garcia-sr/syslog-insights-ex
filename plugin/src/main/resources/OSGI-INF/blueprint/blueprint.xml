@@ -6,8 +6,8 @@
                http://www.osgi.org/xmlns/blueprint/v1.0.0 https://osgi.org/xmlns/blueprint/v1.0.0/blueprint.xsd
                http://aries.apache.org/blueprint/xmlns/blueprint-cm/v1.1.0 http://aries.apache.org/schemas/blueprint-cm/blueprint-cm-1.1.0.xsd">
 
-    <!-- Optional overrides in ${OPENNMS_HOME}/etc/org.opennms.plugins.sysloginsights.cfg; changes apply live. -->
-    <cm:property-placeholder id="syslogInsightsConfig" persistent-id="org.opennms.plugins.sysloginsights" update-strategy="reload">
+    <!-- Optional overrides in ${OPENNMS_HOME}/etc/org.opennms.plugins.sysloginsightsex.cfg; changes apply live. -->
+    <cm:property-placeholder id="syslogInsightsConfig" persistent-id="org.opennms.plugins.sysloginsightsex" update-strategy="reload">
         <cm:default-properties>
             <!-- Longest a single report query may run before PostgreSQL stops it. -->
             <cm:property name="statementTimeoutSeconds" value="180"/>
@@ -17,17 +17,19 @@
             <cm:property name="cacheTtlSeconds" value="300"/>
             <!-- Set to false to remove the "Everything" time range. -->
             <cm:property name="allowEverything" value="true"/>
+            <!-- OpenNMS home for Syslogd rule files (etc/syslog). Empty: the running OpenNMS' own home. -->
+            <cm:property name="opennmsHome" value=""/>
         </cm:default-properties>
     </cm:property-placeholder>
 
     <!-- OpenNMS' own pooled connection to its PostgreSQL database. -->
     <reference id="dataSource" interface="javax.sql.DataSource" availability="mandatory"/>
 
-    <bean id="repository" class="org.opennms.plugins.sysloginsights.db.SyslogEventRepository">
+    <bean id="repository" class="org.opennms.plugins.sysloginsightsex.db.SyslogEventRepository">
         <argument ref="dataSource"/>
     </bean>
 
-    <bean id="reportService" class="org.opennms.plugins.sysloginsights.ReportService">
+    <bean id="reportService" class="org.opennms.plugins.sysloginsightsex.ReportService">
         <argument ref="repository"/>
         <property name="statementTimeoutSeconds" value="${statementTimeoutSeconds}"/>
         <property name="maxRows" value="${maxRows}"/>
@@ -35,17 +37,31 @@
         <property name="allowEverything" value="${allowEverything}"/>
     </bean>
 
-    <bean id="restService" class="org.opennms.plugins.sysloginsights.rest.SyslogInsightsRestServiceImpl">
+    <!-- Sends the "reload Syslogd" event after a rule is installed. -->
+    <reference id="eventForwarder" interface="org.opennms.integration.api.v1.events.EventForwarder" availability="mandatory"/>
+
+    <bean id="ruleInstaller" class="org.opennms.plugins.sysloginsightsex.definition.SyslogRuleInstaller">
+        <argument value="${opennmsHome}"/>
+    </bean>
+
+    <bean id="syslogdReloader" class="org.opennms.plugins.sysloginsightsex.definition.SyslogdReloader">
+        <argument ref="eventForwarder"/>
+        <argument ref="repository"/>
+    </bean>
+
+    <bean id="restService" class="org.opennms.plugins.sysloginsightsex.rest.SyslogInsightsRestServiceImpl">
         <argument ref="reportService"/>
         <argument value="@project.version@"/>
+        <argument ref="ruleInstaller"/>
+        <argument ref="syslogdReloader"/>
     </bean>
-    <service interface="org.opennms.plugins.sysloginsights.rest.SyslogInsightsRestService" ref="restService">
+    <service interface="org.opennms.plugins.sysloginsightsex.rest.SyslogInsightsRestService" ref="restService">
         <service-properties>
             <entry key="application-path" value="/rest"/>
         </service-properties>
     </service>
 
     <service interface="org.opennms.integration.api.v1.ui.UIExtension">
-        <bean class="org.opennms.plugins.sysloginsights.ui.SyslogInsightsUiExtension"/>
+        <bean class="org.opennms.plugins.sysloginsightsex.ui.SyslogInsightsUiExtension"/>
     </service>
 </blueprint>

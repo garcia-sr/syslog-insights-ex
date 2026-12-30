@@ -1,7 +1,7 @@
 <template>
   <span class="pattern">
     <template v-for="(part, i) in parts" :key="i">
-      <span v-if="part.token" class="si-token" :title="TOKEN_HELP[part.token]">{{ part.token }}</span>
+      <span v-if="part.token" class="sx-token" :title="TOKEN_HELP[part.token]">{{ part.token }}</span>
       <template v-else>{{ part.text }}</template>
     </template>
   </span>

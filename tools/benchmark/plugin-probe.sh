@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Measures Syslog Insights report times while the load test runs. Runs on the VM.
+# Measures Syslog Insights Ex report times while the load test runs. Runs on the VM.
 # Every 5 minutes: last-hour and last-24h reports with refresh=true (forces a real database query).
 D=/tmp/si-bench
-B="http://localhost:8980/opennms/rest/syslog-insights"
+B="http://localhost:8980/opennms/rest/syslog-insights-ex"
 OUT="$D/plugin.csv"
 echo "ts,range,http_code,http_s,query_ms,events,distinct,groups,truncated" > "$OUT"
 probe() {
