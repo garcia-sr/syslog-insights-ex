@@ -152,7 +152,7 @@ see the **[definition guide](docs/definition-guide.md)**.
    like are already recognized. Click any part and choose **Exact text** (must match as is), **Any value** (may
    differ, not stored) or **Parameter** (stored on the event under the name you give it, ready for the log
    message, alarm key or notifications). A part can also match **anything to the end** of the message. The
-   regular expression is shown under the part's choices and updates as you click. The **×** next to a parameter
+   regular expression at the bottom of the step updates as you click. The **×** next to a parameter
    turns it back into exact text, with a one-click choice to allow any value instead, or undo.
 2. **Check the regular expression.** The expression is built to be cheap for Syslogd: anchored with `^` and `$`,
    literal text escaped, and each variable part limited to the characters it can contain (for example

@@ -104,11 +104,11 @@ For a parameter, type its name. After the changes it looks like this:
 
 ![After the changes: four parameters, two "any value" parts, the end matched as one piece](images/guide/2-parts.png)
 
-The small numbers 1 to 4 on the boxes are the parameter numbers. Under the message is one panel: at the top, the
-choices for the selected part; below them, the **Regular expression** built so far, with each piece shaded like
-the part it comes from and the selected part outlined in both places. You see what a click changes without
-scrolling (more about reading it in step 2). The table at the bottom lists the parameters with the value each
-one has in this example message.
+The small numbers 1 to 4 on the boxes are the parameter numbers. Under the message is a panel with the choices
+for the selected part, and below it the table of parameters with the value each one has in this example
+message. At the bottom of the step, the **Regular expression** box shows the pattern built so far, with each
+piece shaded like the part it comes from and the selected part outlined in both places, so every click shows its
+effect (more about reading it in step 2).
 
 To remove a parameter, click the **×** at the end of its row. The part goes back to **exact text**, so it looks
 like the rest of the message again in both the message and the regular expression. A yellow notice explains
@@ -293,7 +293,7 @@ another attacker hitting the same target only raises the count:
 | **Parameter name** | The name for the stored value. Letters, digits, `_ . -`, starting with a letter; unique within this definition, and not one of Syslogd's own names. Reusing it in another definition is fine (see [Choosing parameter names](#choosing-parameter-names)). |
 | **Matches** | What the part may look like. **Suggested** uses the narrowest pattern for what was recognized (IP address, interface, MAC address, number, date/time, hex value, unique ID, word). **Number**: digits only. **Text without spaces**: any run of characters up to the next space. **Anything to the end**: this part and everything after it, as one value. **Custom regex**: your own pattern for just this part. |
 | **Regex** | The pattern this part contributes. |
-| **Regular expression** (in the panel under the message, below the part choices) | The whole expression, updated with every change. Pieces are shaded like their parts (blue with a number: parameter; dashed: any value; grey: exact text) and the selected part is outlined. Click a shaded piece to select its part. **Copy** copies the expression. |
+| **Regular expression** (bottom of step 1) | The whole expression, updated with every change. Pieces are shaded like their parts (blue with a number: parameter; dashed: any value; grey: exact text) and the selected part is outlined. Click a shaded piece to select its part. **Copy** copies the expression. |
 | **Parameters table** | Every parameter in order (1, 2, …) with its name (editable here too), its value in the example, and its pattern. |
 | **About names** (note under the table) | A reminder of the naming advice above. |
 | **×** (end of a parameter row) | Removes the parameter: the part goes back to *Exact text*. A notice offers **Allow any value** (keep matching any value, just don't store it) or **Undo**. |

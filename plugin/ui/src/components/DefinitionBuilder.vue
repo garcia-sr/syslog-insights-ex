@@ -120,24 +120,6 @@
             <button class="sx-btn small" type="button" @click="allowAny">Allow any value</button>
             <button class="sx-btn small" type="button" @click="undoRemove">Undo</button>
           </div>
-          <div class="sx-live" aria-live="polite">
-            <div class="sx-live-head">
-              <span>Regular expression{{ manual ? ' (edited by hand in step 2)' : '' }}</span>
-              <CopyButton :text="regex" what="regular expression" />
-            </div>
-            <code class="mono">
-              <template v-if="manual">{{ regex }}</template>
-              <template v-else>
-                <span
-                  v-for="(x, i) in pieces"
-                  :key="i"
-                  :class="['rp', x.mode, { selected: x.part && x.part === sel }]"
-                  :title="x.part ? partTitle(x.part) : (x.text === '^' ? 'Start of the message' : 'End of the message')"
-                  @click="x.part && x.part.type !== 'text' && (selected = parts.indexOf(x.part))"
-                >{{ x.text }}<sup v-if="x.mode === 'capture'">{{ groupNo(x.part) }}</sup></span>
-              </template>
-            </code>
-          </div>
         </div>
 
         <table v-if="captureList.length" class="sx-params">
@@ -171,6 +153,25 @@
           that matched it, so reusing a name such as <code>sourceIp</code> in another definition is safe.
           Syslogd's own names (<code>hostname</code>, <code>process</code>, <code>group1</code>, …) are taken.
         </p>
+
+        <div class="sx-live" aria-live="polite">
+          <div class="sx-live-head">
+            <span>Regular expression{{ manual ? ' (edited by hand in step 2)' : '' }}</span>
+            <CopyButton :text="regex" what="regular expression" />
+          </div>
+          <code class="mono">
+            <template v-if="manual">{{ regex }}</template>
+            <template v-else>
+              <span
+                v-for="(x, i) in pieces"
+                :key="i"
+                :class="['rp', x.mode, { selected: x.part && x.part === sel }]"
+                :title="x.part ? partTitle(x.part) : (x.text === '^' ? 'Start of the message' : 'End of the message')"
+                @click="x.part && x.part.type !== 'text' && (selected = parts.indexOf(x.part))"
+              >{{ x.text }}<sup v-if="x.mode === 'capture'">{{ groupNo(x.part) }}</sup></span>
+            </template>
+          </code>
+        </div>
       </section>
 
       <!-- 2. regex -->
