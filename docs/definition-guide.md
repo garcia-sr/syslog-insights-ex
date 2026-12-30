@@ -195,28 +195,31 @@ The next matching message arrives as its own event:
 
 A `permitted` message still arrives as a generic event, because the rule requires the word `denied`.
 
-Here is what that looks like in OpenNMS after four "denied" messages from different attackers, all aimed at
-172.16.3.9 port 161. (In these screenshots the **Node** column is empty and the description says *Unknown*,
-because the test messages came from an address that isn't a node in OpenNMS. Messages from your provisioned
-devices show the node's name there.)
+Here is what that looks like in OpenNMS after the firewall **edge-fw1** (a node in OpenNMS with the address
+10.250.0.1) logged four "denied" messages from different attackers, all aimed at 172.16.3.9 port 161. Because
+the sender is a known node, OpenNMS ties every event and the alarm to it: the node name, interface and location
+fill in, and `%nodelabel%` and `%interface%` in the description are replaced with real values.
 
 **The events** (*Events* page, filtered on the new UEI). Each message is now a Warning event with its own UEI and
 a readable log message built from the four parameters. Every row points to the same **Alarm ID**:
 
 ![Four triggered events in the event list](images/guide/7-event-list.png)
 
-**One event in detail.** The **Log Message** reads like a sentence; the **Description** keeps the original syslog
-text for reference:
+**One event in detail.** The **Log Message** reads like a sentence; the **Description** names the firewall and
+keeps the original syslog text for reference:
 
 ![Event details](images/guide/8-event-detail.png)
 
 **The alarm** (*Alarms* page). Four events, but only **one** alarm with **Count 4**, because they share the
-reduction key (same UEI, same device, ACL 110, target 172.16.3.9, port 161). The log message shows the latest
+reduction key (same UEI, same node edge-fw1, ACL 110, target 172.16.3.9, port 161). The log message shows the latest
 attacker:
 
 ![One alarm with count 4](images/guide/9-alarm-list.png)
 
-**The alarm in detail.** The **Reduction Key** shows the values that made these events one alarm, and **Related
+**The alarm in detail.** The **Reduction Key**
+(`uei.opennms.org/syslog/custom/sec/IPACCESSLOGP::4:110:172.16.3.9:161`) shows the values that made these events
+one alarm: the UEI, the node's ID (4), the ACL, the target and the port. `%dpname%` is empty for the Default
+location, which is why there are two colons in a row, and **Related
 Events** lists all four. From here the alarm can be acknowledged, escalated or cleared, and it can drive
 notifications like any other OpenNMS alarm. An attack on a different target or port would open a second alarm;
 another attacker hitting the same target only raises the count:
@@ -336,6 +339,11 @@ messages from process*.
 
 **The buttons to add or install are grey.** Your user doesn't have `ROLE_ADMIN`. Use **Download** and send the
 files to an administrator.
+
+**The events have no node.** OpenNMS links a syslog message to a node by the sender's address. If the device
+puts a host name in its messages, that name must resolve (DNS or `/etc/hosts` on the OpenNMS server) to an
+address of a node in OpenNMS; otherwise the events still work but show no node, and `%nodeid%` in the
+reduction key is 0.
 
 **I installed the rule, but messages still arrive as generic events.** Check that the success message said
 *Syslogd reloaded its configuration*. Syslogd uses the **first** rule that matches, and rule files are read in
