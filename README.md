@@ -134,6 +134,20 @@ lighter means more events:
 | Meridian 2025 | 17 | Expected to work; not yet tested |
 | Meridian 2026 | 17, 21 | Expected to work; not yet tested |
 
+## Download
+
+The ready-made plugin file is on the repository's **Releases** page: open the latest release and download
+`syslog-insights.kar` (and, to check the download, `syslog-insights.kar.sha256`). There is one file for all the
+[supported versions](#supported-versions) above, and nothing to build. Then follow [Install and uninstall](#install-and-uninstall).
+
+To check the download on the server:
+
+```bash
+sha256sum -c syslog-insights.kar.sha256
+```
+
+If you'd rather build it yourself, from the source, read on.
+
 ## Build
 
 Build on the OpenNMS server itself (or any Linux/macOS machine). You need:
@@ -169,8 +183,10 @@ just runs `./mvnw clean install` with sensible memory settings, and with `--inst
 
 ## Install and uninstall
 
+Use the downloaded `syslog-insights.kar`, or the one you built (`assembly/target/syslog-insights.kar`):
+
 ```bash
-sudo cp assembly/target/syslog-insights.kar /opt/opennms/deploy/     # install or upgrade; no restart
+sudo cp syslog-insights.kar /opt/opennms/deploy/                     # install or upgrade; no restart
 sudo rm /opt/opennms/deploy/syslog-insights.kar                      # uninstall
 ```
 
