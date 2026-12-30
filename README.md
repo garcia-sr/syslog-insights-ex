@@ -137,7 +137,8 @@ lighter means more events:
 ## Download
 
 The ready-made plugin file is on the repository's **Releases** page: open the latest release and download
-`syslog-insights.kar` (and, to check the download, `syslog-insights.kar.sha256`). There is one file for all the
+`syslog-insights.kar` (and, to check the download, `syslog-insights.kar.sha256`). The current release,
+**0.1.0, is built and tested for Horizon 36.0.6**. There is one file for all the
 [supported versions](#supported-versions) above, and nothing to build. Then follow [Install and uninstall](#install-and-uninstall).
 
 To check the download on the server:
