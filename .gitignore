@@ -1,9 +1,92 @@
+# ---------------------------------------------------------------------------
+# Build output
+# ---------------------------------------------------------------------------
 target/
 # Node.js and npm downloaded by the build
 plugin/ui/node/
 plugin/ui/node_modules/
 plugin/ui/dist/
+# Plugin files built locally (releases are published on GitHub instead)
+*.kar
+
+# ---------------------------------------------------------------------------
+# Secrets, credentials and keys: never commit these
+# ---------------------------------------------------------------------------
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.truststore
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*.ppk
+.netrc
+.npmrc
+.pgpass
+# Maven settings can hold repository passwords
+settings.xml
+settings-security.xml
+.mvn/settings.xml
+.mvn/wrapper/maven-wrapper.jar
+# OpenNMS configuration copied from a server (may contain passwords, community strings, hostnames)
+opennms-datasources.xml
+*.properties.local
+users.xml
+snmp-config.xml
+
+# ---------------------------------------------------------------------------
+# Machine-specific files: VM, SSH and local network details
+# ---------------------------------------------------------------------------
+.vagrant/
+Vagrantfile.local
+ssh.cfg
+ssh-config
+*.ssh.cfg
+known_hosts
+# Local tool settings
+.claude/settings.local.json
+.claude/*.local.*
+
+# ---------------------------------------------------------------------------
+# Customer and test data: database dumps, exports, load-test output
+# ---------------------------------------------------------------------------
+*.sql
+*.sql.gz
+*.dump
+*.pgdump
+*.backup
+*.bak
+*.tar.gz
+*.tgz
+*.zip
+# Reports downloaded from the plugin (may contain customer hostnames, IPs, messages)
+syslog-insights*.csv
+syslog-insights*.xlsx
+*.xlsx
+# Raw load-test runs and screenshot scratch output (curated data lives in docs/)
+si-bench*/
+tools/benchmark/runs/
+screenshots-out/
+*.log
+
+# ---------------------------------------------------------------------------
+# Editors and operating systems
+# ---------------------------------------------------------------------------
 .DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+desktop.ini
 .idea/
 *.iml
 .vscode/
+*.swp
+*.swo
+*~
