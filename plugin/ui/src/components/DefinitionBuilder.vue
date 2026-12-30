@@ -301,18 +301,11 @@
           <template v-if="alarmType === 2">
             <label class="sx-field wide">
               <span>UEI of the problem event this clears <em class="muted">(type part of it to search the Event Configuration)</em></span>
-              <input
+              <SuggestInput
                 v-model.trim="problemUei"
-                type="text"
-                spellcheck="false"
-                class="mono"
-                list="sx-problem-ueis"
-                autocomplete="off"
+                :suggestions="problemChoices.map((e) => ({ value: e.uei, detail: `${e.eventLabel} · ${e.sourceName}` }))"
                 placeholder="uei.opennms.org/syslog/custom/…"
               />
-              <datalist id="sx-problem-ueis">
-                <option v-for="e in problemChoices" :key="e.id" :value="e.uei">{{ e.eventLabel }} ({{ e.sourceName }})</option>
-              </datalist>
             </label>
             <p v-if="problemNote" class="hint small wide" :class="problemNote.kind">{{ problemNote.text }}</p>
             <div class="sx-field wide">
@@ -366,19 +359,18 @@
         </details>
 
         <div class="row actions">
-          <label class="sx-field">
-            <span>Event source</span>
-            <select v-model="sourceChoice" :disabled="sourcesLoading">
-              <option v-if="sourcesLoading" value="">Loading…</option>
-              <optgroup v-if="customSources.length" label="Your sources">
-                <option v-for="src in customSources" :key="src.id" :value="src.name">{{ src.name }}</option>
-              </optgroup>
-              <optgroup v-if="builtInSources.length" label="Built into OpenNMS">
-                <option v-for="src in builtInSources" :key="src.id" :value="src.name">{{ src.name }}</option>
-              </optgroup>
-              <option :value="NEW_SOURCE">New source…</option>
-            </select>
-          </label>
+          <div class="sx-field">
+            <span id="sx-source-label">Event source</span>
+            <SelectMenu
+              v-model="sourceChoice"
+              class="source"
+              :groups="sourceGroups"
+              :pinned="[NEW_SOURCE]"
+              :disabled="sourcesLoading"
+              :placeholder="sourcesLoading ? 'Loading…' : 'Choose a source…'"
+              labelledby="sx-source-label"
+            />
+          </div>
           <label v-if="sourceChoice === NEW_SOURCE" class="sx-field">
             <span>New source name</span>
             <input v-model.trim="newSourceName" type="text" spellcheck="false" />
@@ -517,6 +509,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 import CopyButton from './CopyButton.vue'
+import SelectMenu from './SelectMenu.vue'
+import SuggestInput from './SuggestInput.vue'
 import {
   alarmDataOf, eventConfigUrl, findEventDefinitions, getDefinitionInfo, getTokens, installSyslogRule, listEventSources,
   saveEventDefinition, searchEventDefinitions, testRegex
@@ -698,6 +692,11 @@ const isBuiltIn = (name) => /^opennms\./i.test(name)
 const byName = (a, b) => a.name.localeCompare(b.name)
 const customSources = computed(() => sources.value.filter((x) => !isBuiltIn(x.name)).sort(byName))
 const builtInSources = computed(() => sources.value.filter((x) => isBuiltIn(x.name)).sort(byName))
+const sourceGroups = computed(() => [
+  { label: 'Your sources', options: customSources.value.map((x) => ({ value: x.name, label: x.name })) },
+  { label: 'Built into OpenNMS', options: builtInSources.value.map((x) => ({ value: x.name, label: x.name })) },
+  { label: null, options: [{ value: NEW_SOURCE, label: 'New source…' }] }
+].filter((g) => g.options.length))
 const sourceName = computed(() => (sourceChoice.value === NEW_SOURCE ? newSourceName.value : sourceChoice.value))
 const selectedSource = computed(() => sources.value.find((x) => x.name === sourceName.value) || null)
 const builtInChosenWarning = computed(() => (sourceChoice.value !== NEW_SOURCE && isBuiltIn(sourceName.value)
@@ -726,7 +725,8 @@ const problemNote = ref(null)
 const showClearHelp = ref(false)
 let problemTimer = null
 
-const derivedClearKey = () => (problemUei.value ? reductionKey.value.replace('%uei%', problemUei.value) : '')
+// Only from a complete UEI, so a half-typed search text never ends up in the clear key.
+const derivedClearKey = () => (UEI.test(problemUei.value) ? reductionKey.value.replace('%uei%', problemUei.value) : '')
 const clearKeyFromProblem = (d) => d.reductionKey.split('%uei%').join(d.uei)
 
 function fillClearKey() {
