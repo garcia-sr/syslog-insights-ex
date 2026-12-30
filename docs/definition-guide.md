@@ -63,16 +63,16 @@ Expand the row and click **Create definition**.
 
 ![The row expanded, with the Create definition button](images/guide/0-row.png)
 
-The builder opens in the **Guided** layout: one step at a time, with a progress bar at the top showing which of
-the four steps you are on. **Next** and **Back** at the bottom move between steps, and you can click any step in
-the bar to jump straight to it; nothing you entered is lost. Steps you have finished get a check mark (step 2
-once the test is up to date, steps 3 and 4 once the event is added and the rule installed).
+The builder opens in the **Basic** layout: one step at a time, in order, with a progress bar at the top that
+highlights the step you are on. **Next** at the bottom moves on; **Back**, or clicking an earlier step in the bar,
+goes back without losing anything you entered. Steps you haven't reached yet can't be opened, so no step is
+skipped by accident. A step gets a check mark once you have worked through it and moved on with **Next**.
 
-![The progress bar of the guided layout](images/guide/stepper.png)
+![The progress bar of the Basic layout](images/guide/stepper.png)
 
-Prefer to see everything at once? Click **All steps** at the top right: the four steps are shown one below the
-other, as separate cards. The page remembers your choice in this browser. The screenshots below show single
-steps, so they look the same in both layouts.
+For experienced users, **Advanced** (top right) shows all four steps on one page as separate cards, to fill in in
+any order. The page remembers your choice in this browser. The screenshots below show single steps, so they
+look the same in both layouts.
 
 Note the **Process** field: `%SEC-6-IPACCESSLOGP`. Cisco puts its message type there (facility SEC, severity 6,
 mnemonic IPACCESSLOGP), and the builder uses it twice: to suggest the event name and to make the rule look only
@@ -277,9 +277,9 @@ another attacker hitting the same target only raises the count:
 | Control | What it does |
 |---|---|
 | **Back to the report** | Returns to the report, where you left it. Nothing is saved by leaving. |
-| **Guided / All steps** | Guided shows one step at a time with a progress bar; All steps shows the four steps one below the other. Remembered in this browser. |
-| **Progress bar** (Guided) | The four steps; the current one is filled, finished ones have a check mark. Click a step to go to it. |
-| **Back / Next** (Guided, bottom of the page) | Move one step. Going to step 2 re-runs the test if the expression changed. The last step offers to go back to the report. |
+| **Basic / Advanced** | Basic goes through the steps one at a time, in order, with a progress bar; Advanced shows the four steps on one page, for experienced users. Remembered in this browser. |
+| **Progress bar** (Basic) | The four steps. The current one is filled; steps you worked through and left with **Next** have a check mark. Click a step you have already reached to go back to it; later steps open only with **Next**. |
+| **Back / Next** (Basic, bottom of the page) | Move one step. Going to step 2 re-runs the test if the expression changed. The last step offers to go back to the report. |
 
 ### 1. Pick the parts that change
 

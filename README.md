@@ -141,7 +141,8 @@ lighter means more events:
 ### Creating a definition
 
 Expand a row and click **Create definition**. The page that opens walks through four steps, either one at a
-time with a progress bar (**Guided**, the default) or all on one page (**All steps**). For a full,
+time, in order, with a progress bar (**Basic**, the default) or all on one page for experienced users
+(**Advanced**). For a full,
 step-by-step example (a firewall message with four parameters, ending with the triggered event and its alarm),
 see the **[definition guide](docs/definition-guide.md)**.
 

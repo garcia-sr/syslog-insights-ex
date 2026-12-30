@@ -10,8 +10,8 @@
         <p>Give this message its own event: a Syslogd rule that recognizes it, and an event definition with an optional alarm.</p>
       </div>
       <div class="sx-segmented sx-view" role="group" aria-label="Layout">
-        <button type="button" :aria-pressed="guided" @click="setView('guided')">Guided</button>
-        <button type="button" :aria-pressed="!guided" @click="setView('all')">All steps</button>
+        <button type="button" :aria-pressed="guided" title="One step at a time, in order" @click="setView('basic')">Basic</button>
+        <button type="button" :aria-pressed="!guided" title="All four steps on one page, in any order" @click="setView('advanced')">Advanced</button>
       </div>
     </header>
 
@@ -28,9 +28,15 @@
           <li
             v-for="(t, i) in STEPS"
             :key="t"
-            :class="{ current: step === i + 1, done: stepDone(i + 1), visited: i + 1 < step }"
+            :class="{ current: step === i + 1, done: stepDone(i + 1), locked: i + 1 > reached }"
           >
-            <button type="button" :aria-current="step === i + 1 ? 'step' : null" @click="goTo(i + 1)">
+            <button
+              type="button"
+              :aria-current="step === i + 1 ? 'step' : null"
+              :disabled="i + 1 > reached"
+              :title="i + 1 > reached ? 'Finish the steps before this one first' : ''"
+              @click="goTo(i + 1)"
+            >
               <span class="dot" aria-hidden="true">
                 <svg v-if="stepDone(i + 1) && step !== i + 1" viewBox="0 0 24 24"><path fill="currentColor" d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" /></svg>
                 <template v-else>{{ i + 1 }}</template>
@@ -40,7 +46,6 @@
           </li>
         </ol>
         </div>
-        <p class="sx-step-count">Step {{ step }} of {{ STEPS.length }}</p>
       </nav>
 
       <!-- 1. parts -->
@@ -462,27 +467,26 @@ function undoRemove() {
 watch(() => removed.value && removed.value.part.mode, (m) => { if (m && m !== 'literal') removed.value = null })
 watch(selected, (i) => { if (removed.value && parts.value[i] !== removed.value.part) removed.value = null })
 
-// ---- layout: guided (one step at a time) or all steps on one page; remembered per browser
+// ---- layout: Basic (one step at a time, in order) or Advanced (all steps on one page); remembered per browser
 const STEPS = ['Pick the parts', 'Check and test', 'Event definition', 'Syslogd rule']
 const VIEW_KEY = 'syslogInsightsEx.builderView'
 const readView = () => { try { return localStorage.getItem(VIEW_KEY) } catch (e) { return null } }
-const guided = ref(readView() !== 'all')
+const guided = ref(!['advanced', 'all'].includes(readView()))
 const step = ref(1)
+const reached = ref(1) // the furthest step reached with Next; later steps cannot be opened yet
 function setView(v) {
-  guided.value = v === 'guided'
+  guided.value = v === 'basic'
   try { localStorage.setItem(VIEW_KEY, v) } catch (e) { /* private mode */ }
 }
 function goTo(n) {
+  if (n > reached.value + 1) return
   step.value = n
+  reached.value = Math.max(reached.value, n)
   if (n === 2 && regex.value && !testing.value && testedRegex.value !== regex.value) runTest()
   window.scrollTo?.(0, 0)
 }
-function stepDone(n) {
-  if (n === 1) return captureList.value.length > 0 && !nameProblems.value.length && step.value > 1
-  if (n === 2) return !!test.value && testedRegex.value === regex.value && !test.value.stopped
-  if (n === 3) return !!eventResult.value
-  return !!ruleResult.value
-}
+/** A check mark only for steps the user has worked through and moved on from with Next. */
+const stepDone = (n) => n < reached.value && n !== step.value
 
 function setMode(mode) {
   const p = sel.value

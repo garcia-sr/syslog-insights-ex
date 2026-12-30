@@ -484,7 +484,7 @@
 .sx-builder.all .sx-step + .sx-step { position: relative; }
 .sx-builder.all .sx-step h2 { font-size: 1.125rem; padding-bottom: 0.625rem; margin-bottom: 0.875rem; border-bottom: 1px solid var(--sx-border); }
 
-.sx-stepper { position: relative; margin: 0 0 1rem; padding: 1rem 1.25rem 0.75rem; background: var(--sx-surface); border: 1px solid var(--sx-border); border-radius: 4px; }
+.sx-stepper { position: relative; margin: 0 0 1rem; padding: 1rem 1.25rem; background: var(--sx-surface); border: 1px solid var(--sx-border); border-radius: 4px; }
 .sx-stepper ol { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin: 0; padding: 0; position: relative; z-index: 1; }
 .sx-stepper li { display: flex; justify-content: center; }
 .sx-stepper button {
@@ -498,7 +498,7 @@
 }
 .sx-stepper .dot svg { width: 1.125rem; height: 1.125rem; }
 .sx-stepper .label { font-size: 0.8125rem; text-align: center; }
-.sx-stepper li.visited .dot, .sx-stepper li.done .dot { border-color: var(--sx-primary); color: var(--sx-primary); }
+.sx-stepper li.done .dot { border-color: var(--sx-primary); color: var(--sx-primary); }
 .sx-stepper li.current .dot { background: var(--sx-primary); border-color: var(--sx-primary); color: var(--sx-on-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--sx-primary) 18%, transparent); }
 .sx-stepper li.current .label { color: var(--sx-text); font-weight: 700; }
 .sx-stepper button:hover .label { text-decoration: underline; }
@@ -506,9 +506,10 @@
 .sx-stepper .steps { position: relative; }
 .sx-stepper .track { position: absolute; top: calc(1rem - 2px); left: 12.5%; right: 12.5%; height: 4px; border-radius: 2px; background: var(--sx-border); }
 .sx-stepper .fill { height: 100%; border-radius: 2px; background: var(--sx-primary); transition: width 0.25s; }
-.sx-step-count { margin: 0.625rem 0 0; text-align: center; font-size: 0.75rem; color: var(--sx-text-2); }
 .sx-step-nav { display: flex; align-items: center; gap: 0.75rem; margin: 0.25rem 0 1.5rem; }
 .sx-step-nav .spacer { flex: 1; }
 @media (max-width: 640px) { .sx-stepper .label { font-size: 0.6875rem; } }
 .sx-removed.stale { margin: 0 0 0.5rem; }
 .sx-checks.stale { opacity: 0.55; }
+.sx-stepper li.locked button { cursor: not-allowed; opacity: 0.6; }
+.sx-stepper li.locked button:hover .label { text-decoration: none; }
