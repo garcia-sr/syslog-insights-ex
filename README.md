@@ -210,7 +210,21 @@ It is built to stay light even when PostgreSQL runs on the same server as OpenNM
   doesn't query again.
 - **One at a time.** Only one report query runs at a time across all users.
 
-On a test system 4,000 syslog events over 24 hours report in about 20–40 ms.
+
+## Performance: what to expect
+
+We load-tested the plugin on a deliberately small server (2 CPUs, 3.4 GB RAM, OpenNMS and PostgreSQL on the
+same machine) with syslog arriving at rates from 500 per minute up to 200 per second. The full results are in
+**[docs/performance.md](docs/performance.md)**. In short:
+
+- **The plugin is idle unless someone has its page open.** It is not involved in receiving or storing syslog,
+  and it only ever reads the database.
+- **Reports are quick.** A fresh report over 248,000 syslog events took 2.5 seconds; reopening it, changing
+  the view or exporting within 5 minutes took 0.01–0.03 seconds. Over 1.13 million events, about 12 seconds.
+- **The cost is small.** That 248,000-event report used about 1.5 CPU-seconds in PostgreSQL and 1.4 in OpenNMS,
+  with no measurable extra memory.
+- **OpenNMS kept up at every rate tested.** At 200 messages per second (17 million a day) the server was still
+  more than 80% idle, and no messages were lost.
 
 ## Trying it on a test system
 
