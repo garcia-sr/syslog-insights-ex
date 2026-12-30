@@ -93,8 +93,12 @@ For a parameter, type its name. After the changes it looks like this:
 
 ![After the changes: four parameters, two "any value" parts, the end matched as one piece](images/guide/2-parts.png)
 
-The small numbers 1 to 4 on the boxes are the parameter numbers, and the table underneath lists them with the
-value each one has in this example message. The greyed-out "packet" is covered by *anything to the end*.
+The small numbers 1 to 4 on the boxes are the parameter numbers. Right under the message, the **Regular
+expression** box shows the finished pattern as you go, with each piece shaded like the part it comes from and the
+selected part outlined in both places, so you can see what a click changes without scrolling (more about reading
+it in step 2). The table at the bottom lists the parameters with the value each one has in this example message;
+the **×** at the end of a row removes that parameter (the part becomes *Any value*: still matched, no longer
+saved). The greyed-out "packet" is covered by *anything to the end*.
 
 > **Naming tips:** start with a letter, use letters and digits (`destinationPort`, not `destination port`), and
 > don't reuse names Syslogd already sets on every event (`process`, `severity`, `hostname`, `timestamp`,
@@ -246,7 +250,9 @@ another attacker hitting the same target only raises the count:
 | **Parameter name** | The name for the stored value. Letters, digits, `_ . -`, starting with a letter. |
 | **Matches** | What the part may look like. **Suggested** uses the narrowest pattern for what was recognized (IP address, interface, MAC address, number, date/time, hex value, unique ID, word). **Number**: digits only. **Text without spaces**: any run of characters up to the next space. **Anything to the end**: this part and everything after it, as one value. **Custom regex**: your own pattern for just this part. |
 | **Regex** | The pattern this part contributes. |
+| **Regular expression** (under the message) | The whole expression, updated with every change. Pieces are shaded like their parts (blue with a number: parameter; dashed: any value; grey: exact text) and the selected part is outlined. Click a shaded piece to select its part. **Copy** copies the expression. |
 | **Parameters table** | Every parameter in order (1, 2, …) with its name (editable here too), its value in the example, and its pattern. |
+| **×** (end of a parameter row) | Removes the parameter: the part is still matched as *Any value*, but no longer saved on the event. Click the part and choose *Exact text* if it should be fixed instead. |
 
 What the builder recognizes on its own: IPv4 and IPv6 addresses (a port or prefix after the address becomes a
 separate number), interface names (Cisco `GigabitEthernet1/0/1`, `Gi1/0/1`, Juniper `ge-0/0/0.0`, Linux `eth0`

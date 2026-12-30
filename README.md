@@ -149,7 +149,9 @@ see the **[definition guide](docs/definition-guide.md)**.
 1. **Pick the parts that change.** The message is shown part by part. Addresses, interfaces, numbers and the
    like are already recognized. Click any part and choose **Exact text** (must match as is), **Any value** (may
    differ, not stored) or **Parameter** (stored on the event under the name you give it, ready for the log
-   message, alarm key or notifications). A part can also match **anything to the end** of the message.
+   message, alarm key or notifications). A part can also match **anything to the end** of the message. The
+   regular expression is shown right under the message and updates as you click, and an **×** next to each
+   parameter removes it.
 2. **Check the regular expression.** The expression is built to be cheap for Syslogd: anchored with `^` and `$`,
    literal text escaped, and each variable part limited to the characters it can contain (for example
    `\d{1,3}(?:\.\d{1,3}){3}` for an IPv4 address) rather than a lazy `.*?`. **Test against stored messages** runs

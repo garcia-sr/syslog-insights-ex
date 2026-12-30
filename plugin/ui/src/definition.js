@@ -80,17 +80,27 @@ export function captures(parts) {
  * matched by a specific character class.
  */
 export function buildRegex(parts) {
-  let out = '^'
+  return regexPieces(parts).map((x) => x.text).join('')
+}
+
+/**
+ * The regex in pieces, one per message part (plus the anchors), so the page can show which piece
+ * belongs to which part: [{ text, part, mode }] where mode is anchor, literal, match or capture.
+ */
+export function regexPieces(parts) {
+  const pieces = [{ text: '^', part: null, mode: 'anchor' }]
   for (const p of activeParts(parts)) {
+    let text
     if (p.mode === 'literal') {
-      out += escapeLiteral(p.text)
+      text = escapeLiteral(p.text)
     } else {
       const r = partRegex(p)
-      if (p.mode === 'capture') out += `(${r})`
-      else out += /\|/.test(r) ? `(?:${r})` : r
+      text = p.mode === 'capture' ? `(${r})` : /\|/.test(r) ? `(?:${r})` : r
     }
+    pieces.push({ text, part: p, mode: p.mode })
   }
-  return out + '$'
+  pieces.push({ text: '$', part: null, mode: 'anchor' })
+  return pieces
 }
 
 /** Problems that would make the rule unusable, in plain words. */

@@ -409,3 +409,31 @@
 }
 .sx-banner.ok { background: color-mix(in srgb, var(--sx-sev-normal) 8%, var(--sx-surface)); border-color: var(--sx-sev-normal); margin-top: 0.75rem; }
 .sx-step .sx-banner { margin-top: 0.75rem; margin-bottom: 0; }
+
+/* live regex under the message */
+.sx-live { margin-top: 0.75rem; border: 1px solid var(--sx-border); border-radius: 4px; background: var(--sx-background); }
+.sx-live-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.25rem 0.375rem 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--sx-border); font-size: 0.75rem; font-weight: 600; color: var(--sx-text-2);
+}
+.sx-live code { display: block; padding: 0.5rem 0.75rem; font-size: 0.8125rem; line-height: 1.9; white-space: pre-wrap; word-break: break-all; }
+.sx-live .rp { border-radius: 2px; }
+.sx-live .rp.anchor { color: var(--sx-text-2); }
+.sx-live .rp.match { color: var(--sx-text); background: var(--sx-surface); outline: 1px dashed var(--sx-shade); cursor: pointer; }
+.sx-live .rp.capture { color: var(--sx-primary); font-weight: 600; background: color-mix(in srgb, var(--sx-primary) 12%, var(--sx-surface)); cursor: pointer; }
+.sx-live .rp.capture sup { font-family: var(--sx-font); font-size: 0.625rem; margin-left: 0.0625rem; }
+.sx-live .rp.literal { color: var(--sx-text-2); }
+.sx-live .rp.selected { outline: 2px solid var(--sx-primary); outline-offset: 1px; color: var(--sx-text); }
+.sx-live .rp.capture.selected { color: var(--sx-primary); }
+
+/* remove button in the parameters table */
+.sx-params { width: 100%; }
+.sx-params td.remove { width: 2.5rem; text-align: right; padding-right: 0; }
+.sx-x {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; padding: 0;
+  border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--sx-text-2); cursor: pointer;
+}
+.sx-x svg { width: 1rem; height: 1rem; }
+.sx-x:hover { color: var(--sx-sev-critical); border-color: color-mix(in srgb, var(--sx-sev-critical) 40%, transparent); background: color-mix(in srgb, var(--sx-sev-critical) 6%, var(--sx-surface)); }
+.sx-x:focus-visible { outline: 2px solid var(--sx-primary); outline-offset: 1px; }
+.sx-live .rp sup, .sx-msg .part sup { user-select: none; }

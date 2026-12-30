@@ -45,6 +45,25 @@
           <span><i class="part capture">abc<sup>1</sup></i> parameter</span>
         </div>
 
+        <div class="sx-live" aria-live="polite">
+          <div class="sx-live-head">
+            <span>Regular expression{{ manual ? ' (edited by hand in step 2)' : '' }}</span>
+            <CopyButton :text="regex" what="regular expression" />
+          </div>
+          <code class="mono">
+            <template v-if="manual">{{ regex }}</template>
+            <template v-else>
+              <span
+                v-for="(x, i) in pieces"
+                :key="i"
+                :class="['rp', x.mode, { selected: x.part && x.part === sel }]"
+                :title="x.part ? partTitle(x.part) : (x.text === '^' ? 'Start of the message' : 'End of the message')"
+                @click="x.part && x.part.type !== 'text' && (selected = parts.indexOf(x.part))"
+              >{{ x.text }}<sup v-if="x.mode === 'capture'">{{ groupNo(x.part) }}</sup></span>
+            </template>
+          </code>
+        </div>
+
         <div v-if="sel" class="sx-part-editor">
           <div class="what">
             <code>{{ sel.text }}</code>
@@ -81,13 +100,24 @@
         </p>
 
         <table v-if="captureList.length" class="sx-params">
-          <thead><tr><th>#</th><th>Parameter</th><th>In this message</th><th>Matches</th></tr></thead>
+          <thead><tr><th>#</th><th>Parameter</th><th>In this message</th><th>Matches</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
           <tbody>
             <tr v-for="(p, i) in captureList" :key="i" :class="{ bad: nameProblem(p) }">
               <td class="muted">{{ i + 1 }}</td>
               <td><input v-model.trim="p.name" type="text" spellcheck="false" :aria-label="`Name of parameter ${i + 1}`" /></td>
               <td><code>{{ exampleValue(p) }}</code></td>
               <td><code class="rx">{{ partRegex(p) }}</code></td>
+              <td class="remove">
+                <button
+                  type="button"
+                  class="sx-x"
+                  :title="`Remove parameter ${p.name}: the value is still matched (any value) but no longer saved`"
+                  :aria-label="`Remove parameter ${p.name}`"
+                  @click="removeParam(p)"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
+                </button>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -324,7 +354,7 @@ import { eventConfigUrl, findEventDefinitions, getDefinitionInfo, getTokens, ins
 import { fmtNumber, ONMS_SEVERITY } from '../format'
 import {
   ALARM_TYPES, FILE_NAME, KIND_LABEL, SEVERITIES, UEI, VALUE_TYPES,
-  buildRegex, captures, checkNames, download, escapeLiteral, eventFileXml, eventXml, partRegex, restIndex,
+  buildRegex, regexPieces, captures, checkNames, download, escapeLiteral, eventFileXml, eventXml, partRegex, restIndex,
   suggestLogmsg, suggestReductionKey, suggestUei, syslogFileXml, ueiMatchXml
 } from '../definition'
 
@@ -351,6 +381,14 @@ const captureList = computed(() => captures(parts.value))
 const groupNo = (p) => captureList.value.indexOf(p) + 1
 const nameProblems = computed(() => (manual.value ? [] : checkNames(parts.value)))
 const nameProblem = (p) => nameProblems.value.some((n) => n.includes(`“${p.name || '(empty)'}”`))
+
+const pieces = computed(() => regexPieces(parts.value))
+
+/** The x in the parameters table: keep matching the part as any value, but stop saving it. */
+function removeParam(p) {
+  p.mode = 'match'
+  selected.value = parts.value.indexOf(p)
+}
 
 function setMode(mode) {
   const p = sel.value
