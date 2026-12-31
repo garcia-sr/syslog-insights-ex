@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.opennms.plugins.sysloginsightsex</groupId>
         <artifactId>syslog-insights-ex-parent</artifactId>
-        <version>0.2.2-SNAPSHOT</version>
+        <version>0.2.2</version>
     </parent>
 
     <!-- Produces syslog-insights-ex.kar: drop it into ${OPENNMS_HOME}/deploy to install. -->
