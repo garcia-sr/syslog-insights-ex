@@ -2,6 +2,10 @@
   <div class="sx-search">
     <header class="sx-header">
       <div>
+        <button class="sx-back" type="button" @click="emit('back', { range, scope })">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" /></svg>
+          Back to the report
+        </button>
         <h1>Search Syslog Messages</h1>
         <p>{{ productName }}: find stored syslog messages by full text or by any part of a message.</p>
       </div>
@@ -130,6 +134,8 @@ import SelectMenu from './SelectMenu.vue'
 import { ApiError, nodeUrl, searchMessages } from '../api'
 import { fmtAgo, fmtDateTime, fmtNumber, ONMS_SEVERITY } from '../format'
 
+/** back: open the report in this window, with the search page's time range and scope. */
+const emit = defineEmits(['back'])
 const props = defineProps({
   productName: { type: String, required: true },
   initial: { type: Object, default: () => ({}) }

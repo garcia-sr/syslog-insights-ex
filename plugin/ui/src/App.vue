@@ -1,6 +1,6 @@
 <template>
   <div class="sx">
-    <SearchPage v-if="searchView" product-name="Syslog Insights Ex" :initial="searchInitial" />
+    <SearchPage v-if="searchView" product-name="Syslog Insights Ex" :initial="searchInitial" @back="leaveSearch" />
     <DefinitionBuilder
       v-else-if="builder"
       :group="builder"
@@ -242,7 +242,7 @@ const exportOpen = ref(false)
 const exportMenu = ref(null)
 // ?view=search in the hash query shows the search page (opened in its own window from the report).
 const searchInitial = hashQuery()
-const searchView = searchInitial.view === 'search'
+const searchView = ref(searchInitial.view === 'search')
 const searchUrl = computed(() => searchPageUrl({ range: ['1h', '24h', '7d', '30d'].includes(range.value) ? range.value : '24h', scope: scope.value }))
 
 // The row the definition builder is open for; null shows the report.
@@ -392,13 +392,30 @@ function initCustomRange() {
   customFrom.value = local(new Date(now.getTime() - 3 * 86400000))
 }
 
-onMounted(async () => {
-  if (searchView) return // the search page runs its own queries
+/** Back to the report from the search page: same window, the search page's range and scope, no ?view=search. */
+function leaveSearch({ range: r, scope: s } = {}) {
+  if (r) range.value = r
+  if (s) scope.value = s
+  const [path] = window.location.hash.split('?')
+  try {
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${path}`)
+  } catch (e) { /* the address bar keeps ?view=search; the page still shows the report */ }
+  searchView.value = false
+  window.scrollTo?.(0, 0)
+  startReport()
+}
+
+function startReport() {
   document.addEventListener('click', closeExportMenu)
   document.addEventListener('keydown', closeExportMenu)
   initCustomRange()
   getInfo().then((i) => { info.value = i }).catch(() => {})
   run()
+}
+
+onMounted(() => {
+  if (searchView.value) return // the search page runs its own queries
+  startReport()
 })
 
 onBeforeUnmount(() => {

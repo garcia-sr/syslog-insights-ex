@@ -63,7 +63,8 @@ Times are in your browser's time zone.
 ### Search
 
 **Search** (top right, next to the download button) opens a search page in a new window, so the report stays as
-it is. Paste a complete syslog message or any part of one, such as an interface name, an IP address, a host name
+it is (**Back to the report** at the top of the search page turns that window into the report, keeping the
+search page's time range and events setting). Paste a complete syslog message or any part of one, such as an interface name, an IP address, a host name
 or a few words, and press **Enter** or **Search**. Click one of the examples under the description to try it.
 
 ![The search page: matches for "changed state to down", best first](docs/images/search.png)
@@ -270,7 +271,7 @@ Roles are assigned per user under **Admin → Users and Groups → Users**.
 
 The ready-made plugin file is on the repository's **Releases** page: open the latest release and download
 `syslog-insights-ex.kar` (and, to check the download, `syslog-insights-ex.kar.sha256`). Each release says which
-OpenNMS version it was built and tested on (0.2.0: Horizon 36.0.6); the same file is expected to work on the other
+OpenNMS version it was built and tested on (0.2.1: Horizon 36.0.6); the same file is expected to work on the other
 [supported versions](#supported-versions) above, and there is nothing to build. Then follow [Install and uninstall](#install-and-uninstall).
 
 To check the download on the server:
