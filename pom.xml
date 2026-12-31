@@ -6,7 +6,7 @@
 
     <groupId>org.opennms.plugins.sysloginsightsex</groupId>
     <artifactId>syslog-insights-ex-parent</artifactId>
-    <version>0.1.2-SNAPSHOT</version>
+    <version>0.2.0</version>
     <packaging>pom</packaging>
     <name>Syslog Insights Ex :: Parent</name>
     <description>OpenNMS plugin that summarizes generic syslogd events by message.</description>

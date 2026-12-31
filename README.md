@@ -269,9 +269,9 @@ Roles are assigned per user under **Admin → Users and Groups → Users**.
 ## Download
 
 The ready-made plugin file is on the repository's **Releases** page: open the latest release and download
-`syslog-insights-ex.kar` (and, to check the download, `syslog-insights-ex.kar.sha256`). There is no Ex release yet; build it as described
-below. There is one file for all the
-[supported versions](#supported-versions) above, and nothing to build. Then follow [Install and uninstall](#install-and-uninstall).
+`syslog-insights-ex.kar` (and, to check the download, `syslog-insights-ex.kar.sha256`). Each release says which
+OpenNMS version it was built and tested on (0.2.0: Horizon 36.0.6); the same file is expected to work on the other
+[supported versions](#supported-versions) above, and there is nothing to build. Then follow [Install and uninstall](#install-and-uninstall).
 
 To check the download on the server:
 
