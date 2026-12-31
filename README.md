@@ -239,6 +239,9 @@ requires for its configuration screens.
 | **Install on this server** (Syslogd rule and reload) | `ROLE_ADMIN` | the plugin |
 | **Send test message** | `ROLE_ADMIN` | the plugin |
 
+How the plugin keeps all this safe (the checks on event definitions, Syslogd rules and test messages, database
+access, exports and the audit trail) is described in [Security](docs/security.md).
+
 Installing a rule and sending a test message are recorded in `karaf.log` (who, what, when), in lines marked
 `audit` from the `syslog-insights-ex-plugin` bundle (logger name `syslog-insights-ex.audit`).
 

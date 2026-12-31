@@ -354,7 +354,8 @@ A few things to know:
 - If the definition raises an alarm, the test raises (or adds to) a real alarm. Clear it in the alarm list when you
   are done.
 - For safety, the message cannot be edited: it is always the stored example, it is only sent if the installed rule
-  matches it, it never leaves the OpenNMS server, and only one test can be sent every 10 seconds.
+  matches it, it never leaves the OpenNMS server, and only one test can be sent every 10 seconds. All the checks are
+  listed in [Security](security.md#test-messages-step-5).
 
 ### The result
 
