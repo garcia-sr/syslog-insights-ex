@@ -253,9 +253,15 @@ Click **Add to Event Configuration**. In the Basic layout a short confirmation a
 ![Add Event Definition: the confirmation, with a link to check the Event Configuration first](images/guide/5a-add-dialog.png)
 
 It says plainly what will happen. **The builder only ever adds.** It never changes or deletes anything already in
-the Event Configuration, and it does not check for duplicates: if the UEI is already defined, in this source or
-another, you get one more copy. OpenNMS allows that (there can be good reasons for it) and uses the first copy in
-source order. **Check in Event Configuration** opens that source in a new tab so you can look first; the builder
+the Event Configuration: if the UEI is already defined, in this source or another, you get one more copy. OpenNMS
+allows that, but it uses only the first enabled copy (within one event source, the oldest), so the new copy has no
+effect while the old one is there. The builder therefore looks the UEI up as soon as you enter it, and lists any
+existing definitions above the button:
+
+![This UEI is already defined: the existing definitions, and which one OpenNMS uses](images/guide/5e-existing-definition.png)
+
+To change the label, severity or alarm settings of a UEI that is already defined, edit the existing definition in
+the Event Configuration (each **Open ↗** link opens its source), or disable it first and then add yours. **Check in Event Configuration** opens that source in a new tab so you can look first; the builder
 stays as it is. In the Advanced layout the same information is a small note under the button instead.
 
 After the add, OpenNMS uses the definition immediately. The **Open Event Configuration in a new tab** link shows
@@ -342,6 +348,11 @@ sends that one message to Syslogd on the OpenNMS server and watches for the even
 
 - **Test event received**: the event, with the new UEI, the severity and the log message from your definition, and
   the alarm it raised or updated, each linked. This is exactly what a real message from the device will do.
+- **OpenNMS used a different event definition**: shown under the result when the test event's severity differs
+  from the definition you added in step 3, or when the UEI is defined more than once. It lists the definitions and marks the one OpenNMS used.
+  Disable or delete the ones you don't want in the Event Configuration, then send another test:
+
+  ![OpenNMS used a different event definition: the older definition with severity Normal was used](images/guide/7b-test-other-definition.png)
 - **Test event received with a different UEI**: another rule that Syslogd checks first also matches the message, or
   Syslogd has not loaded the rule yet.
 - **No test event received within 10 seconds**: Syslogd may not be running on the OpenNMS server itself (it can be
@@ -464,7 +475,7 @@ the word before the value (`port 22` → `port`).
 | **Auto-clean** | Keeps only the latest event on the alarm. |
 | **Event XML** | The definition as XML. Read-only in Basic. In Advanced it is editable; once you type in it, the other fields are hidden and **Discard XML changes** goes back. Checked on the server (schema and safety rules) before it can be added or downloaded; problems are listed in red. |
 | **Event source** | The source (group of definitions) to add it to: a list of the existing sources (yours first, then OpenNMS' own) and **New source…**, which shows a box for the new name. The list shows about eight entries and scrolls; type in its filter box to narrow it down. Adding to a source that ships with OpenNMS works, with a reminder that your own source is tidier. |
-| **Add to Event Configuration** | Adds the definition through OpenNMS' Event Configuration API. Admins only. Only ever adds: nothing existing is changed or deleted, and duplicates are not checked. Basic asks for confirmation first; Advanced shows a note under the button. |
+| **Add to Event Configuration** | Adds the definition through OpenNMS' Event Configuration API. Admins only. Only ever adds: nothing existing is changed or deleted. If the UEI is already defined, the definitions are listed above the button first. Basic asks for confirmation first; Advanced shows a note under the button. |
 | **Open / Check in Event Configuration ↗** | Opens the source's page in OpenNMS' Event Configuration in a new tab, so the builder keeps your work. |
 | **Copy** (Advanced only) / **Download** | The XML, to review or to upload elsewhere (the download is a complete events file that the Event Configuration page can upload). |
 

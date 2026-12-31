@@ -198,8 +198,9 @@ see the **[definition guide](docs/definition-guide.md)**.
    reduction key into the clear key (a **?** next to the clear key shows a worked example). **Add to Event
    Configuration** saves it in an event source picked from a list of the existing sources (or a new one you name)
    through OpenNMS' own Event Configuration API, so OpenNMS checks the user's permissions and uses the definition
-   right away. It **only ever adds**: nothing already in the Event Configuration is changed or deleted, and
-   duplicates are not checked (OpenNMS allows the same UEI in several sources). Review, edit or remove
+   right away. It **only ever adds**: nothing already in the Event Configuration is changed or deleted. If the UEI
+   is already defined, the builder lists the existing definitions first, because OpenNMS uses only the first enabled
+   one and a new copy would have no effect. Review, edit or remove
    definitions on OpenNMS' **Event Configuration** page, which the builder opens in a new tab. In the Advanced
    layout the event XML is editable for anything the fields don't cover. Every definition is checked on the server
    first: against the event schema (`eventconf.xsd`) of the running OpenNMS, and for safety (no elements that run
@@ -216,7 +217,9 @@ see the **[definition guide](docs/definition-guide.md)**.
    (usually about a second) and links to it and to its alarm. The message is never typed by the user: it is the
    stored example message, sent only if the installed rule matches it, only to this server's own Syslogd, and at
    most one test every 10 seconds. The test event comes from the OpenNMS server, not from the original device, so
-   it has no node; if the definition raises an alarm, clear the test alarm afterwards.
+   it has no node; if the definition raises an alarm, clear the test alarm afterwards. If OpenNMS used a
+   different definition of the UEI than the one in step 3 (for example an older copy with another severity), the
+   result says so and shows which one.
 
 Leaving the builder with unsaved choices (Back to the report, the browser's Back button, another OpenNMS page,
 closing or reloading the tab) asks for confirmation first.

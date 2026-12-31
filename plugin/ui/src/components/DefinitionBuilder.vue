@@ -455,11 +455,30 @@
         <p v-if="sourcesError" class="hint small warn">Failed to load the event sources ({{ sourcesError }}). Select “New source…” and enter the name of an existing source.</p>
         <p v-if="builtInChosenWarning" class="hint small warn">{{ builtInChosenWarning }}</p>
         <p v-if="!guided" class="sx-note small">
-          Duplicates are not checked. The definition is appended to the selected source; existing definitions are
+          The definition is appended to the selected source; existing definitions are
           never modified or deleted. If the UEI is already defined in this or another source, OpenNMS uses the first
           definition in source order. Edit or remove definitions in the Event Configuration.
           <a :href="eventConfigUrl(selectedSource?.id)" target="_blank" rel="noopener">Check in Event Configuration ↗</a>
         </p>
+        <div v-if="existingDefs.length && !eventResult" class="sx-banner caution sx-existing-defs" role="status">
+          <div>
+            <strong>This UEI is already defined</strong>
+            <code>{{ uei }}</code> is already in the Event Configuration{{ existingDefs.length > 1 ? ` ${existingDefs.length} times` : '' }}.
+            <template v-if="existingEnabled.length">
+              OpenNMS uses only the first enabled definition (within one event source, the oldest), so a definition added
+              here would not be used. To change the label, severity or alarm settings, edit the existing definition
+              instead, or disable it first.
+            </template>
+            <template v-else>All of them are disabled, so a definition added here will be used.</template>
+            <ul>
+              <li v-for="d in existingDefs" :key="d.id">
+                <b>{{ d.sourceName }}</b>: “{{ d.eventLabel }}”, severity {{ d.severity }}<template v-if="d.enabled === false"> (disabled)</template>
+                <span v-if="d.used" class="sx-tag">used by OpenNMS</span>
+                <a :href="eventConfigUrl(sourceIdOf(d))" target="_blank" rel="noopener">Open ↗</a>
+              </li>
+            </ul>
+          </div>
+        </div>
         <ul v-if="eventProblems.length" class="sx-problems"><li v-for="p in eventProblems" :key="p">{{ p }}</li></ul>
         <p v-if="info && !info.admin" class="hint small">
           Adding event definitions requires the ROLE_ADMIN role. The XML can be {{ guided ? 'downloaded' : 'copied or downloaded' }} and sent to an administrator.
@@ -487,8 +506,17 @@
           <p>
             This will add <code>{{ uei }}</code> to the event source <b>{{ sourceName }}</b>{{ sourceChoice === NEW_SOURCE ? ' (new source)' : '' }}.
           </p>
-          <p>
-            Duplicates are not checked, and existing definitions are never modified or deleted. If this UEI is already
+          <div v-if="existingEnabled.length" class="sx-banner caution">
+            <div>
+              <strong>This UEI is already defined</strong>
+              {{ existingDefs.map((d) => `${d.sourceName}: severity ${d.severity}${d.enabled === false ? ' (disabled)' : ''}`).join('; ') }}.
+              OpenNMS uses only the first enabled definition, so the new one will not be used. Edit the existing
+              definition in the Event Configuration instead, or disable it first.
+            </div>
+          </div>
+          <p v-if="existingEnabled.length">An additional copy is created; existing definitions are never modified or deleted.</p>
+          <p v-else>
+            Existing definitions are never modified or deleted. If this UEI is already
             defined in {{ sourceName }} or another source, an additional copy is created and OpenNMS uses the first
             definition in source order. Definitions can be edited or removed in the Event Configuration.
           </p>
@@ -628,6 +656,37 @@
             </template>
             <template v-else>No alarm was raised (the event definition has no alarm data).</template>
             <br /><span v-if="!sendResult.exact" class="warn">Syslogd read the process or message text differently from the original message.</span>
+          </div>
+        </div>
+        <div v-if="sendResult?.status === 'received' && sendCheck" class="sx-banner caution sx-existing-defs" role="status">
+          <div>
+            <template v-if="sendCheck.mismatch">
+              <strong>OpenNMS used a different event definition</strong>
+              The test event has severity <b>{{ sendCheck.got }}</b>, but the definition added in step 3 has severity
+              <b>{{ sendCheck.expected }}</b>.
+              <template v-if="sendCheck.defs.length > 1">
+                This UEI is defined {{ sendCheck.defs.length }} times, and OpenNMS uses only the first enabled definition
+                (within one event source, the oldest). Disable or delete the definitions you don't want in the Event Configuration, then send another test.
+              </template>
+              <template v-else>
+                The definition may have been changed in the Event Configuration after it was added. Compare it with the
+                definition in the Event Configuration.
+              </template>
+            </template>
+            <template v-else>
+              <strong>This UEI is defined {{ sendCheck.defs.filter((d) => d.enabled !== false).length }} times</strong>
+              OpenNMS uses only the first enabled definition (within one event source, the oldest), so the others have no
+              effect. Check that the test event shows what you expect, and disable or delete the definitions you don't want
+              in the Event Configuration.
+            </template>
+            <ul v-if="sendCheck.defs.length">
+              <li v-for="d in sendCheck.defs" :key="d.id">
+                <b>{{ d.sourceName }}</b>: “{{ d.eventLabel }}”, severity {{ d.severity }}<template v-if="d.enabled === false"> (disabled)</template>
+                <span v-if="d.used" class="sx-tag">used by OpenNMS</span>
+                <span v-if="d.enabled !== false && d.severity === sendCheck.got" class="sx-tag">same severity as the test event</span>
+                <a :href="eventConfigUrl(sourceIdOf(d))" target="_blank" rel="noopener">Open ↗</a>
+              </li>
+            </ul>
           </div>
         </div>
         <div v-else-if="sendResult?.status === 'other-uei'" class="sx-banner caution" role="status">
@@ -1086,6 +1145,7 @@ const eventSaving = ref(false)
 const eventError = ref(null)
 const eventResult = ref(null)
 const confirmAdd = ref(false)
+const savedSeverity = ref(null) // severity of the definition added in this session, for the check in step 5
 const lastSaved = ref('') // XML + source of the last successful add, so a second click cannot add a copy by accident
 
 async function saveEvent() {
@@ -1097,6 +1157,7 @@ async function saveEvent() {
     const xml = effectiveXml.value
     const r = await saveEventDefinition(sourceName.value, xml, uei.value)
     lastSaved.value = xml + sourceName.value
+    savedSeverity.value = (xml.match(/<severity>\s*([A-Za-z]+)\s*<\/severity>/) || [])[1] || null
     let copies = 1
     let where = ''
     try {
@@ -1110,6 +1171,7 @@ async function saveEvent() {
     }
     eventResult.value = { ...r, copies, where }
     if (r.sourceCreated) loadSources(r.sourceName)
+    loadExistingDefs()
   } catch (e) {
     eventError.value = e.status === 403 || e.status === 401
       ? 'Your user may not change the event configuration. Ask an OpenNMS administrator, or download the XML and send it to them.'
@@ -1120,6 +1182,46 @@ async function saveEvent() {
     eventSaving.value = false
   }
 }
+
+// Existing definitions of the UEI, shown before adding another (nothing is changed or deleted).
+const existingDefs = ref([])
+let existingTimer = null
+let existingSeq = 0
+async function loadExistingDefs() {
+  const u = uei.value
+  const seq = ++existingSeq
+  if (!UEI.test(u)) {
+    existingDefs.value = []
+    return
+  }
+  try {
+    const all = await findEventDefinitions(u)
+    if (seq === existingSeq) existingDefs.value = orderDefs(all)
+  } catch (e) {
+    if (seq === existingSeq) existingDefs.value = [] // only a hint
+  }
+}
+watch(uei, () => {
+  clearTimeout(existingTimer)
+  existingTimer = setTimeout(loadExistingDefs, 400)
+}, { immediate: true })
+/**
+ * Definitions grouped by source, oldest first within a source (OpenNMS loads a source's definitions in that order
+ * and uses the first enabled match). When all enabled ones are in one source, the first is marked as the one used.
+ */
+function orderDefs(list) {
+  const bySource = new Map()
+  for (const d of list) {
+    if (!bySource.has(d.sourceName)) bySource.set(d.sourceName, [])
+    bySource.get(d.sourceName).push(d)
+  }
+  const ordered = [...bySource.values()].flatMap((g) => [...g].sort((a, b) => (a.id ?? 0) - (b.id ?? 0)))
+  const enabled = ordered.filter((d) => d.enabled !== false)
+  const oneSource = new Set(enabled.map((d) => d.sourceName)).size === 1
+  return ordered.map((d) => ({ ...d, used: oneSource && enabled.length > 1 && d === enabled[0] }))
+}
+const existingEnabled = computed(() => existingDefs.value.filter((d) => d.enabled !== false))
+const sourceIdOf = (d) => d.sourceId ?? sources.value.find((x) => x.name === d.sourceName)?.id
 
 // ---- syslogd rule
 const fileName = ref('SyslogInsightsEx')
@@ -1182,11 +1284,14 @@ const sendPreviewLoading = ref(false)
 const sendBusy = ref(false)
 const sendError = ref(null)
 const sendResult = ref(null)
+const sendCheck = ref(null)
 const sendCooldown = ref(0)
 let cooldownTimer = null
 
+let sendPreviewSeq = 0
 async function loadSendPreview() {
   const eventId = props.group.example?.eventId
+  const seq = ++sendPreviewSeq
   sendPreviewError.value = null
   if (!eventId) {
     sendPreview.value = null
@@ -1195,21 +1300,45 @@ async function loadSendPreview() {
   }
   sendPreviewLoading.value = true
   try {
-    sendPreview.value = (await testSyslogRule(uei.value, eventId, false)).preview
+    const preview = (await testSyslogRule(uei.value, eventId, false)).preview
+    if (seq === sendPreviewSeq) sendPreview.value = preview
   } catch (e) {
+    if (seq !== sendPreviewSeq) return
     sendPreview.value = null
     sendPreviewError.value = e.message
   } finally {
-    sendPreviewLoading.value = false
+    if (seq === sendPreviewSeq) sendPreviewLoading.value = false
   }
+}
+
+/**
+ * Compares the test event with the definition added in step 3 (only if one was added on this page, since the fields
+ * otherwise hold suggestions): a different severity, or more than one enabled definition of the UEI, means OpenNMS may
+ * have used another definition (it uses the first enabled one).
+ */
+async function checkDefinitionUsed(event) {
+  const expected = event.uei === uei.value ? savedSeverity.value : null
+  const got = ONMS_SEVERITY_NAMES[event.severity] || String(event.severity)
+  let defs = []
+  try {
+    defs = orderDefs(await findEventDefinitions(event.uei))
+    existingDefs.value = defs
+  } catch (e) {
+    // only a hint
+  }
+  const enabled = defs.filter((d) => d.enabled !== false)
+  const mismatch = !!expected && got !== expected
+  return mismatch || enabled.length > 1 ? { mismatch, expected, got, defs } : null
 }
 
 async function sendTest() {
   sendBusy.value = true
   sendError.value = null
   sendResult.value = null
+  sendCheck.value = null
   try {
     const r = await testSyslogRule(uei.value, props.group.example?.eventId, true)
+    sendCheck.value = r.status === 'received' ? await checkDefinitionUsed(r.event) : null
     sendResult.value = r
     sendPreview.value = r.preview
     startCooldown(10)
@@ -1233,6 +1362,14 @@ function startCooldown(seconds) {
 // Check the installed rule when step 5 opens (Basic), when the page opens in Advanced, and after installing a rule.
 watch(() => [guided.value, step.value], ([g, s]) => { if ((g && s === 5) || (!g && loaded.value && !sendPreview.value)) loadSendPreview() })
 watch(ruleResult, (r) => { if (r) loadSendPreview() })
+// A different UEI is a different rule: check again once typing stops, and drop the old result.
+let sendUeiTimer = null
+watch(uei, () => {
+  sendResult.value = null
+  sendCheck.value = null
+  clearTimeout(sendUeiTimer)
+  if (loaded.value && (!guided.value || step.value === 5)) sendUeiTimer = setTimeout(loadSendPreview, 600)
+})
 
 function confirmExistingRules() {
   existingRules.value = []

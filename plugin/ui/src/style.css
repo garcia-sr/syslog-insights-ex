@@ -704,3 +704,10 @@
 .sx-loading.small .sx-spinner { width: 1rem; height: 1rem; border-width: 2px; }
 .sx-test-send .sx-banner { margin-top: 0.75rem; }
 .sx-test-send .sx-banner .warn { color: color-mix(in srgb, var(--sx-sev-major, #d9480f) 85%, var(--sx-text)); }
+
+/* existing definitions of a UEI (step 3 and step 5) */
+.sx-existing-defs ul { margin: 0.375rem 0 0; padding-left: 1.25rem; }
+.sx-existing-defs li { margin: 0.125rem 0; }
+.sx-existing-defs li a { margin-left: 0.375rem; }
+.sx-tag { margin-left: 0.375rem; padding: 0 0.375rem; border-radius: 3px; font-size: 0.75rem; background: var(--sx-caution-border); color: var(--sx-text); }
+.sx-dialog .sx-banner { margin: 0.25rem 0 0.75rem; }

@@ -132,6 +132,8 @@ already see in the report.
   prefixed with a quote mark, so a message such as `=HYPERLINK(...)` does not become a live formula in a spreadsheet.
   In Excel files all text is stored as text cells, never as formulas.
 - **JSON responses escape `<`**, so message text can never close a `<script>` element.
+- **Duplicates are pointed out, not fixed.** If a UEI is already defined, step 3 lists the existing definitions before
+  adding, and step 5 says when OpenNMS used a different one. The plugin never edits or removes them itself.
 - **Leaving with unsaved changes asks first**, so a stray click does not lose work. (This is a usability feature,
   listed here because nothing is ever saved without a deliberate click.)
 
