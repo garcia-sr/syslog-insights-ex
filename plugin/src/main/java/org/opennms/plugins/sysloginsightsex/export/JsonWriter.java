@@ -3,7 +3,9 @@ package org.opennms.plugins.sysloginsightsex.export;
 import java.util.List;
 import java.util.Map;
 
+import org.opennms.plugins.sysloginsightsex.model.MessageSearch;
 import org.opennms.plugins.sysloginsightsex.model.Report;
+import org.opennms.plugins.sysloginsightsex.model.Snapshot;
 
 /**
  * Hand-written JSON so the bundle needs no JSON library: which Jackson version OpenNMS exports differs
@@ -87,6 +89,49 @@ public final class JsonWriter {
                 source(w, s);
             }
             w.endArray();
+            w.endObject();
+        }
+        w.endArray();
+        w.endObject();
+        return w.toString();
+    }
+
+    /** A message search: the query, what was searched and the best matches. */
+    public static String search(MessageSearch.Result r, Snapshot snap, String rangeKey, Report.Scope scope, boolean cached) {
+        final JsonWriter w = new JsonWriter();
+        w.beginObject();
+        w.name("query").beginObject()
+                .field("text", r.query())
+                .field("range", rangeKey)
+                .field("from", snap.from().toEpochMilli())
+                .field("to", snap.to().toEpochMilli())
+                .field("scope", scope == Report.Scope.GENERIC ? "generic" : "all")
+                .endObject();
+        w.field("words", r.words());
+        w.field("messagesSearched", r.messagesSearched());
+        w.field("matched", r.matched());
+        w.field("truncated", snap.truncated());
+        w.field("cached", cached);
+        w.name("hits").beginArray();
+        for (MessageSearch.Hit h : r.hits()) {
+            w.beginObject()
+                    .field("match", h.match().name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'))
+                    .field("score", h.score())
+                    .field("message", h.message())
+                    .field("pattern", h.pattern())
+                    .field("count", h.count())
+                    .field("firstSeen", h.firstSeen())
+                    .field("lastSeen", h.lastSeen())
+                    .field("sources", h.sources());
+            w.name("topSources").beginArray();
+            for (Report.Source s : h.topSources()) {
+                source(w, s);
+            }
+            w.endArray();
+            w.name("severities");
+            counts(w, h.severities());
+            w.name("otherUeis");
+            counts(w, h.otherUeis());
             w.endObject();
         }
         w.endArray();

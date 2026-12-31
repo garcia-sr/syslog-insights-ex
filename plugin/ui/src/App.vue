@@ -1,7 +1,8 @@
 <template>
   <div class="sx">
+    <SearchPage v-if="searchView" product-name="Syslog Insights Ex" :initial="searchInitial" />
     <DefinitionBuilder
-      v-if="builder"
+      v-else-if="builder"
       :group="builder"
       :report-params="lastParams || buildParams()"
       :range-label="rangeText"
@@ -13,6 +14,17 @@
         <h1>Syslog Insights Ex</h1>
         <p>Generic syslog events, grouped by message, noisiest first.</p>
       </div>
+      <div class="sx-header-actions">
+      <a
+        class="sx-btn"
+        :href="searchUrl"
+        target="_blank"
+        rel="noopener"
+        title="Search stored syslog messages in a new window"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
+        Search
+      </a>
       <div ref="exportMenu" class="sx-menu">
         <button
           class="sx-btn icon"
@@ -35,6 +47,7 @@
             CSV <span class="muted">.csv</span>
           </a>
         </div>
+      </div>
       </div>
     </header>
 
@@ -74,8 +87,8 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z" /></svg>
       <div>
         <strong>Partial result</strong>
-        The query stopped at the safety limit of {{ fmtNumber(report.totals.maxRows) }} grouped rows, so counts below
-        are lower than the real totals. Choose a shorter time range for complete numbers.
+        The query reached the limit of {{ fmtNumber(report.totals.maxRows) }} grouped rows. Counts are lower than the
+        actual totals. Select a shorter time range for complete results.
       </div>
     </div>
 
@@ -150,11 +163,10 @@
       <div v-else-if="report" class="sx-empty">
         <h2>No {{ scope === 'generic' ? 'generic ' : '' }}syslog events in this time range</h2>
         <p v-if="scope === 'generic'">
-          Either OpenNMS received no syslog messages in this period, or every message matched a rule in
-          syslogd-configuration and got its own event. Try a longer time range, or switch Events to
-          “All syslogd events”.
+          No syslog messages were received in this period, or all messages matched a Syslogd rule and were assigned
+          their own events. Select a longer time range or set Events to “All syslogd events”.
         </p>
-        <p v-else>Check that the Syslogd daemon is enabled and that devices send syslog to OpenNMS.</p>
+        <p v-else>Verify that Syslogd is enabled and that devices send syslog messages to OpenNMS.</p>
       </div>
     </section>
 
@@ -162,24 +174,24 @@
       <div class="sx-dialog" role="alertdialog" aria-modal="true" aria-labelledby="sx-confirm-title" aria-describedby="sx-confirm-body">
         <header>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z" /></svg>
-          <h2 id="sx-confirm-title">Report on every stored event?</h2>
+          <h2 id="sx-confirm-title">Report on All Stored Events</h2>
         </header>
         <div id="sx-confirm-body" class="body">
           <p>
-            This reads all syslog events in the database instead of one time range. On a large installation it can
-            take minutes and put noticeable load on PostgreSQL, which slows OpenNMS down while it runs if the
-            database is on the same server.
+            This will read all syslog events in the database instead of a single time range. On large installations
+            this can take several minutes and place significant load on PostgreSQL, which can slow down OpenNMS if
+            the database runs on the same server.
           </p>
           <ul>
             <li v-if="info?.approxEvents > 0">The events table holds about <strong>{{ fmtCompact(info.approxEvents) }}</strong> events (all types).</li>
             <li v-if="info?.oldestEvent">The oldest stored event is from <strong>{{ fmtDateTime(info.oldestEvent) }}</strong>.</li>
             <li>The query is stopped automatically after {{ info?.statementTimeoutSeconds ?? 180 }} seconds.</li>
           </ul>
-          <p>Proceed at your own risk; a quiet period is the best time to run it.</p>
+          <p>Run this during a period of low activity. Are you sure you want to proceed?</p>
         </div>
         <footer>
           <button ref="cancelBtn" class="sx-btn" type="button" @click="confirmOpen = false">Cancel</button>
-          <button class="sx-btn primary" type="button" @click="confirmEverything">Run anyway</button>
+          <button class="sx-btn primary" type="button" @click="confirmEverything">Run report</button>
         </footer>
       </div>
     </div>
@@ -192,8 +204,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import MessageTable from './components/MessageTable.vue'
 import Heatmap from './components/Heatmap.vue'
 import DefinitionBuilder from './components/DefinitionBuilder.vue'
+import SearchPage from './components/SearchPage.vue'
 import SelectMenu from './components/SelectMenu.vue'
-import { ApiError, exportUrl, getInfo, getReport } from './api'
+import { ApiError, exportUrl, getInfo, getReport, hashQuery, searchPageUrl } from './api'
 import { fmtAgo, fmtBucket, fmtBucketRange, fmtCompact, fmtDateTime, fmtDuration, fmtNumber, fmtPercent } from './format'
 
 const RANGES = [
@@ -227,6 +240,11 @@ const confirmOpen = ref(false)
 const cancelBtn = ref(null)
 const exportOpen = ref(false)
 const exportMenu = ref(null)
+// ?view=search in the hash query shows the search page (opened in its own window from the report).
+const searchInitial = hashQuery()
+const searchView = searchInitial.view === 'search'
+const searchUrl = computed(() => searchPageUrl({ range: ['1h', '24h', '7d', '30d'].includes(range.value) ? range.value : '24h', scope: scope.value }))
+
 // The row the definition builder is open for; null shows the report.
 const builder = ref(null)
 let reportScroll = 0
@@ -338,25 +356,25 @@ async function run(extra = {}) {
 
 function describeError(e) {
   if (!(e instanceof ApiError)) {
-    return { title: 'Could not reach OpenNMS', message: String(e.message || e), retry: true }
+    return { title: 'Failed to connect to OpenNMS', message: String(e.message || e), retry: true }
   }
   switch (e.code) {
     case 'busy':
-      return { title: 'A report is already running', message: 'To protect the database only one report runs at a time.', retry: true }
+      return { title: 'A report is already running', message: 'Only one report can run at a time.', retry: true }
     case 'timeout':
-      return { title: 'The query took too long', message: e.message, retry: false }
+      return { title: 'Query timed out', message: e.message, retry: false }
     case 'bad-request':
-      return { title: 'Check the report options', message: e.message, retry: false }
+      return { title: 'Invalid report options', message: e.message, retry: false }
     case 'confirm-required':
-      return { title: 'Confirmation needed', message: e.message, retry: false }
+      return { title: 'Confirmation required', message: e.message, retry: false }
     default:
       if (e.status === 401 || e.status === 403) {
-        return { title: 'Not allowed', message: 'Your OpenNMS session may have expired, or your user lacks REST access. Reload the page and log in again.', retry: false }
+        return { title: 'Access denied', message: 'The session may have expired, or the user does not have REST access. Reload the page and log in again.', retry: false }
       }
       if (e.status === 404) {
-        return { title: 'Plugin service not found', message: 'The Syslog Insights Ex REST service is not running. Check the bundle state in the Karaf shell (feature:list | grep syslog).', retry: true }
+        return { title: 'Plugin service not found', message: 'The Syslog Insights Ex REST service is not running. Check the feature state in the Karaf shell (feature:list | grep syslog).', retry: true }
       }
-      return { title: 'The report failed', message: e.message, retry: true }
+      return { title: 'Failed to generate the report', message: e.message, retry: true }
   }
 }
 
@@ -375,6 +393,7 @@ function initCustomRange() {
 }
 
 onMounted(async () => {
+  if (searchView) return // the search page runs its own queries
   document.addEventListener('click', closeExportMenu)
   document.addEventListener('keydown', closeExportMenu)
   initCustomRange()

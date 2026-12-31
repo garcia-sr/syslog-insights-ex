@@ -44,6 +44,21 @@ export const getInfo = () => getJson('/info')
 
 export const getReport = (params) => getJson('/report', params)
 
+/** Searches stored messages for pasted text. @returns the matches, best first */
+export const searchMessages = (params) => getJson('/search', params)
+
+/** The URL of the search page: this page with view=search in its hash query, so it opens in a new window. */
+export function searchPageUrl(params = {}) {
+  const [path] = window.location.hash.split('?')
+  return `${window.location.pathname}${window.location.search}${path}?${query({ view: 'search', ...params })}`
+}
+
+/** The hash query of this page (the host routes on the hash, so plugin options live there). */
+export function hashQuery() {
+  const i = window.location.hash.indexOf('?')
+  return i < 0 ? {} : Object.fromEntries(new URLSearchParams(window.location.hash.slice(i + 1)))
+}
+
 export function exportUrl(format, params) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
   return `${base}/export?${query({ ...params, format, tz })}`

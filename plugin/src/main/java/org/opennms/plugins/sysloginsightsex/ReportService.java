@@ -83,13 +83,18 @@ public class ReportService {
      * The grouped rows for a scope and time range: from the cache when fresh, otherwise from one database
      * query (only one runs at a time). Reports and regex tests on the definition page share it.
      */
+    /** True when the snapshot for this scope and time range is in the cache and still fresh. */
+    public boolean isCached(TimeRange range, Report.Scope scope) {
+        return cached(scope + "|" + range.cacheKey()) != null;
+    }
+
     public Snapshot snapshot(TimeRange range, Report.Scope scope, boolean confirmed, boolean refresh) throws Exception {
         if (range.isEverything()) {
             if (!allowEverything) {
-                throw new ConfirmationRequiredException("The 'everything' time range is disabled by the administrator (allowEverything=false).");
+                throw new ConfirmationRequiredException("The Everything time range is disabled (allowEverything=false).");
             }
             if (!confirmed) {
-                throw new ConfirmationRequiredException("Reporting on every stored event is expensive. Confirm to run it.");
+                throw new ConfirmationRequiredException("Reporting on all stored events requires confirmation.");
             }
         }
         final String key = scope + "|" + range.cacheKey();

@@ -90,7 +90,19 @@ with sync_playwright() as p:
     page.screenshot(path=f"{OUT}/everything-warning.png"); print("everything-warning")
     page.locator(".sx-dialog button", has_text="Cancel").click()
 
-    # 7. Dark mode, if the header has a theme toggle
+    # 7. Search, opened from the report header in a new window
+    with ctx.expect_page() as popup:
+        page.locator(".sx-header-actions a", has_text="Search").click()
+    sp = popup.value
+    sp.on("pageerror", lambda e: errors.append(str(e)))
+    sp.set_viewport_size({"width": 1440, "height": 1000})
+    sp.wait_for_selector(".sx-search textarea", timeout=60000); settle(sp, 1)
+    sp.locator(".sx-search textarea").fill(os.environ.get("SEARCH_TEXT", "changed state to down"))
+    sp.keyboard.press("Enter"); sp.wait_for_selector(".sx-search-summary", timeout=60000); settle(sp, 1)
+    sp.screenshot(path=f"{OUT}/search.png"); print("search")
+    sp.close()
+
+    # 8. Dark mode, if the header has a theme toggle
     toggle = None
     for sel in ["[aria-label*='theme' i]", "[aria-label*='dark' i]", "[title*='theme' i]", "[title*='dark' i]", "button:has(.pi-moon)", "button:has(.pi-sun)"]:
         if page.locator(sel).count():

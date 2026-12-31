@@ -109,7 +109,7 @@ public class SyslogRuleInstaller {
         final Path ruleFile = syslogDir.resolve(rule.fileName() + ".syslog.xml");
         final Path mainFile = etc.resolve("syslogd-configuration.xml");
         if (!Files.isRegularFile(mainFile)) {
-            throw new IllegalStateException("Cannot find " + mainFile + ". Is this an OpenNMS server with Syslogd configured?");
+            throw new IllegalStateException("Cannot find " + mainFile + ". Syslogd may not be configured on this server.");
         }
 
         final boolean exists = Files.exists(ruleFile);
@@ -119,7 +119,7 @@ public class SyslogRuleInstaller {
         if (exists) {
             content = Files.readString(ruleFile, StandardCharsets.UTF_8);
             if (!content.contains(MARKER)) {
-                throw new NotManagedException("syslog/" + ruleFile.getFileName() + " was not created by Syslog Insights Ex, so it is left alone. Choose another file name.");
+                throw new NotManagedException("syslog/" + ruleFile.getFileName() + " is not managed by Syslog Insights Ex and cannot be modified. Choose a different file name.");
             }
             final String ueiTag = "<uei>" + escape(rule.uei()) + "</uei>";
             final Matcher m = UEI_MATCH_BLOCK.matcher(content);
@@ -137,7 +137,7 @@ public class SyslogRuleInstaller {
             if (!replaced) {
                 final int end = content.lastIndexOf("</ueiList>");
                 if (end < 0) {
-                    throw new IllegalStateException("syslog/" + ruleFile.getFileName() + " has no <ueiList>; fix or remove the file first.");
+                    throw new IllegalStateException("syslog/" + ruleFile.getFileName() + " has no <ueiList> element. Correct or remove the file first.");
                 }
                 content = content.substring(0, end) + block + "    " + content.substring(end);
             }
@@ -185,10 +185,10 @@ public class SyslogRuleInstaller {
 
     static void validate(Rule r) {
         if (r.fileName() == null || !FILE_NAME.matcher(r.fileName()).matches()) {
-            throw new IllegalArgumentException("Use a file name of letters, digits, - and _ (up to 64 characters), without .syslog.xml.");
+            throw new IllegalArgumentException("File name must contain only letters, digits, - and _ (maximum 64 characters, without .syslog.xml).");
         }
         if (r.uei() == null || !UEI.matcher(r.uei()).matches()) {
-            throw new IllegalArgumentException("The UEI must start with uei.opennms.org/ and contain only letters, digits and . _ / -");
+            throw new IllegalArgumentException("UEI must start with uei.opennms.org/ and contain only letters, digits and . _ / -.");
         }
         final Pattern p = RegexTester.compile(r.regex());
         final int groups = p.matcher("").groupCount();
@@ -199,13 +199,13 @@ public class SyslogRuleInstaller {
         final Set<String> seen = new HashSet<>();
         for (String name : params) {
             if (name == null || !PARAM_NAME.matcher(name).matches()) {
-                throw new IllegalArgumentException("Parameter name '" + name + "' is not valid: start with a letter; use only letters, digits, _ and - (no dots or spaces)");
+                throw new IllegalArgumentException("Parameter name '" + name + "' is not valid. Names must start with a letter and contain only letters, digits, _ and - (no dots or spaces).");
             }
             if (MessageTokenizer.isReserved(name)) {
-                throw new IllegalArgumentException("'" + name + "' is reserved (Syslogd sets it itself, or OpenNMS reads %parm[" + name + "]% specially); choose another name.");
+                throw new IllegalArgumentException("'" + name + "' is reserved by Syslogd or OpenNMS. Choose a different name.");
             }
             if (!seen.add(name.toLowerCase(Locale.ROOT))) {
-                throw new IllegalArgumentException("Parameter name '" + name + "' is used twice.");
+                throw new IllegalArgumentException("Parameter name '" + name + "' is used more than once.");
             }
         }
         if (r.process() != null && !r.process().isBlank()) {
@@ -237,7 +237,7 @@ public class SyslogRuleInstaller {
             f.setExpandEntityReferences(false);
             f.newDocumentBuilder().parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception e) {
-            throw new IllegalStateException(what + " would not be valid XML after the change (" + e.getMessage() + "); nothing was written.");
+            throw new IllegalStateException(what + " would not be valid XML after the change (" + e.getMessage() + "). No changes were written.");
         }
     }
 

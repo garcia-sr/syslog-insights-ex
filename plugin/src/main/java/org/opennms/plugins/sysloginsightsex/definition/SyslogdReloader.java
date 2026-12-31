@@ -43,7 +43,7 @@ public class SyslogdReloader {
         try {
             forwarder.sendSync(new ReloadEvent());
         } catch (Exception e) {
-            return new Result("failed", "Could not send the reload event: " + e.getMessage());
+            return new Result("failed", "Failed to send the reload event: " + e.getMessage());
         }
         final long deadline = System.nanoTime() + wait.toNanos();
         while (System.nanoTime() < deadline) {
@@ -53,16 +53,16 @@ public class SyslogdReloader {
                 if (answer.isPresent()) {
                     return SUCCESS_UEI.equals(answer.get().uei())
                             ? new Result("ok", "Syslogd reloaded its configuration.")
-                            : new Result("failed", "Syslogd could not reload: " + Objects.requireNonNullElse(answer.get().reason(), "no reason given") + ". Check karaf.log and syslogd.log.");
+                            : new Result("failed", "Failed to reload Syslogd: " + Objects.requireNonNullElse(answer.get().reason(), "no reason given") + ". See karaf.log and syslogd.log.");
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
             } catch (Exception e) {
-                return new Result("unknown", "The reload was requested, but its result could not be read: " + e.getMessage());
+                return new Result("unknown", "Reload requested, but the result could not be read: " + e.getMessage());
             }
         }
-        return new Result("unknown", "The reload was requested, but Syslogd has not answered yet. Check the Events page for reloadDaemonConfigSuccessful.");
+        return new Result("unknown", "Reload requested; Syslogd has not responded yet. Check the Events page for reloadDaemonConfigSuccessful.");
     }
 
     private static final class ReloadEvent implements InMemoryEvent {

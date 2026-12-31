@@ -38,6 +38,25 @@ public interface SyslogInsightsRestService {
      * @param confirm  must be true for range=all
      * @param refresh  true to bypass the result cache
      */
+    /**
+     * Searches the stored messages of a scope and time range for pasted text: a whole syslog message or any part of
+     * one. Exact matches first, then messages containing the text, the same message with other values, and messages
+     * containing all or some of its words. Uses the same cached data as {@link #report}.
+     *
+     * @param q     the text to look for (up to 4000 characters)
+     * @param limit the most messages to return (1-500)
+     */
+    @GET
+    @Path("/search")
+    @Produces(MediaType.APPLICATION_JSON)
+    Response search(@QueryParam("q") String q,
+                    @QueryParam("range") @DefaultValue("24h") String range,
+                    @QueryParam("from") Long from,
+                    @QueryParam("to") Long to,
+                    @QueryParam("scope") @DefaultValue("all") String scope,
+                    @QueryParam("limit") @DefaultValue("100") int limit,
+                    @QueryParam("confirm") @DefaultValue("false") boolean confirm);
+
     @GET
     @Path("/report")
     @Produces(MediaType.APPLICATION_JSON)

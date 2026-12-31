@@ -19,6 +19,7 @@ import org.opennms.plugins.sysloginsightsex.definition.MessageTokenizer;
 import org.opennms.plugins.sysloginsightsex.definition.RegexTester;
 import org.opennms.plugins.sysloginsightsex.definition.SyslogRuleInstaller;
 import org.opennms.plugins.sysloginsightsex.definition.SyslogdReloader;
+import org.opennms.plugins.sysloginsightsex.model.MessageSearch;
 import org.opennms.plugins.sysloginsightsex.model.Snapshot;
 import org.opennms.plugins.sysloginsightsex.export.CsvExporter;
 import org.opennms.plugins.sysloginsightsex.export.JsonWriter;
@@ -59,7 +60,7 @@ public class SyslogInsightsRestServiceImpl implements SyslogInsightsRestService 
     @Override
     public Response checkEventXml(String xml, String uei) {
         if (eventChecker == null) {
-            return json(501, JsonWriter.error("unavailable", "Checking event XML is not available in this deployment."));
+            return json(501, JsonWriter.error("unavailable", "Event XML validation is not available."));
         }
         final List<String> problems = eventChecker.check(xml, trim(uei));
         final JsonWriter w = new JsonWriter().beginObject().field("ok", problems.isEmpty()).name("problems").beginArray();
@@ -93,6 +94,23 @@ public class SyslogInsightsRestServiceImpl implements SyslogInsightsRestService 
         try {
             final Report report = run(range, from, to, grouping, scope, limit, confirm, refresh);
             return json(200, JsonWriter.report(report));
+        } catch (Exception e) {
+            return failure(e);
+        }
+    }
+
+    @Override
+    public Response search(String q, String range, Long from, Long to, String scope, int limit, boolean confirm) {
+        try {
+            if (q == null || q.isBlank()) {
+                return json(400, JsonWriter.error("bad-request", "Search text is required."));
+            }
+            final TimeRange timeRange = TimeRange.parse(range, from, to, service.now());
+            final Report.Scope sc = parseScope(scope);
+            final boolean cached = service.isCached(timeRange, sc);
+            final Snapshot snap = service.snapshot(timeRange, sc, confirm, false);
+            final MessageSearch.Result result = MessageSearch.search(snap, q, Math.max(1, Math.min(limit, 500)));
+            return json(200, JsonWriter.search(result, snap, timeRange.key(), sc, cached));
         } catch (Exception e) {
             return failure(e);
         }
@@ -191,10 +209,10 @@ public class SyslogInsightsRestServiceImpl implements SyslogInsightsRestService 
     @Override
     public Response installSyslogRule(SecurityContext security, String file, String uei, String regex, String process, List<String> params) {
         if (installer == null || reloader == null) {
-            return json(501, JsonWriter.error("unavailable", "Installing rules is not available in this deployment."));
+            return json(501, JsonWriter.error("unavailable", "Rule installation is not available."));
         }
         if (!isAdmin(security)) {
-            return json(403, JsonWriter.error("forbidden", "Only OpenNMS administrators (ROLE_ADMIN) can change the Syslogd configuration. Copy or download the rule instead."));
+            return json(403, JsonWriter.error("forbidden", "Modifying the Syslogd configuration requires the ROLE_ADMIN role."));
         }
         try {
             final SyslogRuleInstaller.Outcome o = installer.install(new SyslogRuleInstaller.Rule(
@@ -268,11 +286,11 @@ public class SyslogInsightsRestServiceImpl implements SyslogInsightsRestService 
         if (e instanceof SQLException sql && "57014".equals(sql.getSQLState())) {
             // query_canceled: our statement_timeout fired
             return json(503, JsonWriter.error("timeout",
-                    "The database query took longer than the configured limit and was stopped. Choose a shorter time range."));
+                    "The database query exceeded the configured time limit and was canceled. Select a shorter time range."));
         }
         LOG.error("Syslog Insights Ex: report failed", e);
         return json(500, JsonWriter.error("error",
-                "The report failed: " + e.getMessage() + ". See karaf.log for details."));
+                "Failed to generate the report: " + e.getMessage() + ". See karaf.log for details."));
     }
 
     private static Response json(int status, String body) {

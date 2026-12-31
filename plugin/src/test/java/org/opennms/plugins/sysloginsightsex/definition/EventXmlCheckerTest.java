@@ -56,25 +56,25 @@ class EventXmlCheckerTest {
 
     @Test
     void notWellFormed() {
-        assertTrue(mentions(check("<event xmlns=\"http://xmlns.opennms.org/xsd/eventconf\"><uei>x</event>"), "Not well-formed"));
-        assertTrue(mentions(check("just text"), "Not well-formed"));
-        assertTrue(mentions(check(""), "empty"));
-        assertTrue(mentions(check("<event>" + "x".repeat(EventXmlChecker.MAX_LENGTH) + "</event>"), "too long"));
+        assertTrue(mentions(check("<event xmlns=\"http://xmlns.opennms.org/xsd/eventconf\"><uei>x</event>"), "Invalid XML"));
+        assertTrue(mentions(check("just text"), "Invalid XML"));
+        assertTrue(mentions(check(""), "required"));
+        assertTrue(mentions(check("<event>" + "x".repeat(EventXmlChecker.MAX_LENGTH) + "</event>"), "maximum size"));
     }
 
     @Test
     void noDoctypeOrEntities() {
         final String xxe = "<?xml version=\"1.0\"?><!DOCTYPE e [<!ENTITY x SYSTEM \"file:///etc/passwd\">]>"
                 + event("").replace("Access list denied a connection", "&x;");
-        assertTrue(mentions(check(xxe), "Not well-formed"));
+        assertTrue(mentions(check(xxe), "Invalid XML"));
         final String bomb = "<!DOCTYPE e [<!ENTITY a \"aaaa\"><!ENTITY b \"&a;&a;&a;&a;\">]>" + event("");
-        assertTrue(mentions(check(bomb), "Not well-formed"));
+        assertTrue(mentions(check(bomb), "Invalid XML"));
     }
 
     @Test
     void rootAndNamespace() {
-        assertTrue(mentions(check("<events xmlns=\"http://xmlns.opennms.org/xsd/eventconf\"/>"), "single <event"));
-        assertTrue(mentions(check(event("").replace(" xmlns=\"http://xmlns.opennms.org/xsd/eventconf\"", "")), "single <event"));
+        assertTrue(mentions(check("<events xmlns=\"http://xmlns.opennms.org/xsd/eventconf\"/>"), "root element must be <event"));
+        assertTrue(mentions(check(event("").replace(" xmlns=\"http://xmlns.opennms.org/xsd/eventconf\"", "")), "root element must be <event"));
     }
 
     @Test
@@ -82,18 +82,18 @@ class EventXmlCheckerTest {
         assertTrue(mentions(check(event("").replace("  <severity>Warning</severity>\n", "")), "<severity> must appear exactly once"));
         assertTrue(mentions(check(event("  <event-label>Second</event-label>\n")), "<event-label> must appear exactly once (found 2)"));
         assertTrue(mentions(check(event("").replace("Warning", "Dangerous")), "<severity> must be one of"));
-        assertTrue(mentions(checker.check(event(""), "uei.opennms.org/other"), "must be the same as the UEI field"));
+        assertTrue(mentions(checker.check(event(""), "uei.opennms.org/other"), "does not match the UEI field"));
         assertTrue(mentions(check(event("  <alarm-data reduction-key=\"k\" alarm-type=\"4\"/>\n")), "alarm-type must be"));
-        assertTrue(mentions(check(event("  <alarm-data reduction-key=\" \" alarm-type=\"1\"/>\n")), "needs a reduction-key"));
+        assertTrue(mentions(check(event("  <alarm-data reduction-key=\" \" alarm-type=\"1\"/>\n")), "requires a reduction-key"));
     }
 
     @Test
     void refusesElementsThatRunThings() {
         for (String e : List.of("<autoaction>/bin/rm -rf /</autoaction>", "<script language=\"groovy\">x</script>",
                 "<operaction menutext=\"x\">/bin/sh</operaction>", "<tticket>x</tticket>", "<forward>x</forward>")) {
-            assertTrue(mentions(check(event("  " + e + "\n")), "is not allowed here"), e);
+            assertTrue(mentions(check(event("  " + e + "\n")), "is not allowed:"), e);
         }
-        assertTrue(mentions(check(event("  <x:y xmlns:x=\"urn:other\"/>\n")), "not part of the event configuration"));
+        assertTrue(mentions(check(event("  <x:y xmlns:x=\"urn:other\"/>\n")), "not in the event configuration namespace"));
         assertTrue(mentions(check(event("  <?php echo 1 ?>\n")), "Processing instructions"));
     }
 
@@ -113,7 +113,7 @@ class EventXmlCheckerTest {
             assertFalse(check(event("").replaceFirst("<descr>.*</descr>", "<descr>" + java.util.regex.Matcher.quoteReplacement(descr) + "</descr>")).isEmpty(), descr);
         }
         assertTrue(mentions(check(event("").replace("list %parm[list]% denied", "&lt;script&gt;")), "<logmsg> contains HTML"));
-        assertTrue(mentions(check(event("  <alarm-data reduction-key=\"&lt;script&gt;\" alarm-type=\"1\"/>\n")), "attribute"));
+        assertTrue(mentions(check(event("  <alarm-data reduction-key=\"&lt;script&gt;\" alarm-type=\"1\"/>\n")), "Attribute"));
     }
 
     @Test

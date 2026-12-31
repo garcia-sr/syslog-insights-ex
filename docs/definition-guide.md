@@ -249,7 +249,7 @@ own events. (The list is one small query when the builder opens.)
 
 Click **Add to Event Configuration**. In the Basic layout a short confirmation appears first:
 
-![Add this event definition? The confirmation, with a link to check the Event Configuration first](images/guide/5a-add-dialog.png)
+![Add Event Definition: the confirmation, with a link to check the Event Configuration first](images/guide/5a-add-dialog.png)
 
 It says plainly what will happen. **The builder only ever adds.** It never changes or deletes anything already in
 the Event Configuration, and it does not check for duplicates: if the UEI is already defined, in this source or
@@ -268,7 +268,7 @@ accident. Editing or deleting definitions is always done on the Event Configurat
 
 In the Advanced layout, **Event XML** is an editable box, for anything the fields don't offer (for example an
 `<operinstruct>` with instructions for the operator). As soon as you type in it, the XML decides: the other fields
-are hidden, and a note at the top of the step offers **Discard XML changes and use the fields** to go back. The UEI
+are hidden, and a note at the top of the step offers **Discard XML changes** to go back. The UEI
 field stays, because the Syslogd rule in step 4 uses it, and the `<uei>` in the XML must match it. The Basic layout
 shows the XML read-only and has no **Copy** button (**Download** is still there).
 
@@ -298,9 +298,9 @@ lock: admins can still change anything on OpenNMS' own Event Configuration page,
 
 In the Basic layout, clicking **Next** without having added the event definition shows a question first:
 
-![Continue without adding the event definition?](images/guide/5c-skip-event.png)
+![Event Definition Not Added](images/guide/5c-skip-event.png)
 
-**Stay and add it** (the default) keeps you on step 3. **Continue without adding** goes on to step 4, for example
+**Back to event definition** (the default) keeps you on step 3. **Continue to Syslogd rule** goes on to step 4, for example
 when you only want to look at the rule, or install it later. If the rule is installed without its event
 definition, matching messages arrive as events OpenNMS doesn't know (no label, no severity of your choice, no
 alarm). If you added the definition and then changed it, the question says that the changes aren't saved.
@@ -388,7 +388,7 @@ another attacker hitting the same target only raises the count:
 | **Regex** | The pattern this part contributes. |
 | **Regular expression** (bottom of step 1) | The whole expression, updated with every change. Pieces are shaded like their parts (blue with a number: parameter; dashed: any value; grey: exact text) and the selected part is outlined. Click a shaded piece to select its part. **Copy** copies the expression. |
 | **Parameters table** | Every parameter in order (1, 2, …) with its name (editable here too), its value in the example, and its pattern. |
-| **About names** (note under the table) | A reminder of the naming advice above. |
+| **Parameter names** (note under the table) | A reminder of the naming advice above. |
 | **×** (end of a parameter row) | Removes the parameter: the part goes back to *Exact text*. A notice offers **Allow any value** (keep matching any value, just don't store it) or **Undo**. |
 
 What the builder recognizes on its own: IPv4 and IPv6 addresses (a port or prefix after the address becomes a
@@ -423,7 +423,7 @@ the word before the value (`port 22` → `port`).
 | **Clear key** (resolution only) | Must equal the reduction key of the problem alarm it clears. Filled in from the problem event; **Fill in from the problem event** restores it after you edited it. If the key uses a `%parm[name]%` that this definition doesn't capture, an orange warning says so: the keys could never be equal. |
 | **?** (next to the clear key) | Shows a worked example: an interface-down problem and its interface-up resolution, and why the parameter names must match in both. |
 | **Auto-clean** | Keeps only the latest event on the alarm. |
-| **Event XML** | The definition as XML. Read-only in Basic. In Advanced it is editable; once you type in it, the other fields are hidden and **Discard XML changes and use the fields** goes back. Checked on the server (schema and safety rules) before it can be added or downloaded; problems are listed in red. |
+| **Event XML** | The definition as XML. Read-only in Basic. In Advanced it is editable; once you type in it, the other fields are hidden and **Discard XML changes** goes back. Checked on the server (schema and safety rules) before it can be added or downloaded; problems are listed in red. |
 | **Event source** | The source (group of definitions) to add it to: a list of the existing sources (yours first, then OpenNMS' own) and **New source…**, which shows a box for the new name. The list shows about eight entries and scrolls; type in its filter box to narrow it down. Adding to a source that ships with OpenNMS works, with a reminder that your own source is tidier. |
 | **Add to Event Configuration** | Adds the definition through OpenNMS' Event Configuration API. Admins only. Only ever adds: nothing existing is changed or deleted, and duplicates are not checked. Basic asks for confirmation first; Advanced shows a note under the button. |
 | **Open / Check in Event Configuration ↗** | Opens the source's page in OpenNMS' Event Configuration in a new tab, so the builder keeps your work. |
@@ -460,11 +460,11 @@ The test measures the result on your own data, so you don't have to take this on
 
 Your choices live only in this page until you add the event and install the rule. If you try to leave with
 unsaved changes (**Back to the report**, the browser's **Back** button, a link elsewhere in OpenNMS) the builder
-asks first, with **Stay on this page** as the default. Closing or reloading the tab shows the browser's own
+asks first, with **Stay on page** as the default. Closing or reloading the tab shows the browser's own
 "Leave site?" question. Links the builder offers to the Event Configuration open in a new tab, so they never
 take you away. Once both the event is added and the rule installed, you can leave without a question.
 
-![Leave the definition builder?](images/guide/leave.png)
+![Leave Definition Builder](images/guide/leave.png)
 
 ## What changes on the server, and how to undo it
 

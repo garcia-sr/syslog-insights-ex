@@ -60,6 +60,35 @@ messages* (including each row's example message, process, facility and severity)
 Header rows are frozen and filterable, and counts and dates are real numbers, so you can sort and sum them.
 Times are in your browser's time zone.
 
+### Search
+
+**Search** (top right, next to the download button) opens a search page in a new window, so the report stays as
+it is. Paste a complete syslog message or any part of one, such as an interface name, an IP address, a host name
+or a few words, and press **Enter** or **Search**. Click one of the examples under the description to try it.
+
+![The search page: matches for "changed state to down", best first](docs/images/search.png)
+
+Results are listed best first, with a label showing how each message matched:
+
+| Match | Meaning |
+|---|---|
+| **Exact** | The stored message is identical to the search text (case and repeated spaces are ignored). |
+| **Contains** | The stored message contains the search text, for example an interface name or IP address. |
+| **In text** | The whole stored message appears in the search text, for example a message pasted with its syslog header (`<189>Dec 30 10:01:02 host …`). |
+| **Same pattern** | The same message with different values: other IP addresses, interfaces or numbers (the same rules as [Grouping](#grouping-similar-messages)). |
+| **All words** | The message contains every word of the search text, in any order. |
+| **Some words** | The message contains at least half of the words. |
+| **Sender** | The search text is the node label of the sending node, or the IP address of a sender that is not a node. |
+
+Each result shows the full message (search words highlighted), how many events it had, the nodes that sent it
+most (linked to their node pages), its severities, when it was last seen, and a **Copy** button. Up to 100
+messages are listed; the line above the table gives the total number of matches.
+
+The search covers one time range (**1h**, **24h**, **7d** or **30d**) and either **All syslogd events** or
+**Generic events**; the page opens with the report's range and events setting. It searches the same cached
+data as the report, so searching right after viewing the report does not query the database again; otherwise
+it runs the same single query the report would, with the same limits.
+
 ### Top messages
 
 Each row is one message (or pattern), busiest first:

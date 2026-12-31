@@ -73,11 +73,11 @@ public class EventXmlChecker {
     public List<String> check(String xml, String expectedUei) {
         final List<String> problems = new ArrayList<>();
         if (xml == null || xml.isBlank()) {
-            problems.add("The event XML is empty.");
+            problems.add("Event XML is required.");
             return problems;
         }
         if (xml.length() > MAX_LENGTH) {
-            problems.add("The event XML is too long (more than " + MAX_LENGTH / 1024 + " KB).");
+            problems.add("Event XML exceeds the maximum size of " + MAX_LENGTH / 1024 + " KB.");
             return problems;
         }
 
@@ -85,19 +85,19 @@ public class EventXmlChecker {
         try {
             doc = parse(xml);
         } catch (SAXParseException e) {
-            problems.add("Not well-formed XML" + where(e) + ": " + clean(e.getMessage()));
+            problems.add("Invalid XML" + where(e) + ": " + clean(e.getMessage()));
             return problems;
         } catch (javax.xml.parsers.ParserConfigurationException e) {
-            problems.add("The XML can't be checked safely on this server (" + clean(e.getMessage()) + ").");
+            problems.add("XML validation is not available on this server (" + clean(e.getMessage()) + ").");
             return problems;
         } catch (Exception e) {
-            problems.add("Not well-formed XML: " + clean(e.getMessage()));
+            problems.add("Invalid XML: " + clean(e.getMessage()));
             return problems;
         }
 
         final Element root = doc.getDocumentElement();
         if (!"event".equals(root.getLocalName()) || !NS.equals(root.getNamespaceURI())) {
-            problems.add("The XML must be a single <event xmlns=\"" + NS + "\"> element.");
+            problems.add("The root element must be <event xmlns=\"" + NS + "\">.");
             return problems;
         }
 
@@ -116,7 +116,7 @@ public class EventXmlChecker {
             v.validate(new DOMSource(root));
             schemaErrors.stream().distinct().limit(10).forEach(problems::add);
         } catch (Exception e) {
-            problems.add("Could not check the XML against eventconf.xsd (" + clean(e.getMessage()) + ").");
+            problems.add("Failed to validate against eventconf.xsd (" + clean(e.getMessage()) + ").");
         }
 
         // 2. what the schema leaves open
@@ -126,8 +126,8 @@ public class EventXmlChecker {
         }
         final List<Element> ueis = children(root, "uei");
         if (ueis.size() == 1 && expectedUei != null && !expectedUei.equals(ueis.get(0).getTextContent().trim())) {
-            problems.add("The <uei> in the XML (" + ueis.get(0).getTextContent().trim() + ") must be the same as the UEI field ("
-                    + expectedUei + "), because the Syslogd rule in step 4 uses that one.");
+            problems.add("<uei> (" + ueis.get(0).getTextContent().trim() + ") does not match the UEI field ("
+                    + expectedUei + "). The Syslogd rule in step 4 uses the UEI field.");
         }
         final List<Element> sev = children(root, "severity");
         if (sev.size() == 1 && !SEVERITIES.contains(sev.get(0).getTextContent().trim())) {
@@ -136,7 +136,7 @@ public class EventXmlChecker {
         for (Element a : children(root, "alarm-data")) {
             final String type = a.getAttribute("alarm-type").trim();
             if (!type.matches("[123]")) problems.add("alarm-type must be 1 (problem), 2 (resolution) or 3 (problem without resolution).");
-            if (a.getAttribute("reduction-key").isBlank()) problems.add("<alarm-data> needs a reduction-key.");
+            if (a.getAttribute("reduction-key").isBlank()) problems.add("<alarm-data> requires a reduction-key attribute.");
         }
 
         // 3. nothing that runs or sends anything, and no active HTML anywhere
@@ -146,16 +146,16 @@ public class EventXmlChecker {
 
     private void walk(Element e, List<String> problems) {
         if (NS.equals(e.getNamespaceURI()) && FORBIDDEN.contains(e.getLocalName())) {
-            problems.add("<" + e.getLocalName() + "> is not allowed here: it makes OpenNMS run a command or send the event elsewhere."
-                    + " Add it in the Event Configuration page if you really need it.");
+            problems.add("<" + e.getLocalName() + "> is not allowed: it runs a command or forwards the event."
+                    + " Add it in the Event Configuration if required.");
         } else if (!NS.equals(e.getNamespaceURI())) {
-            problems.add("Element <" + e.getNodeName() + "> is not part of the event configuration.");
+            problems.add("Element <" + e.getNodeName() + "> is not in the event configuration namespace.");
         }
         final NamedNodeMap attrs = e.getAttributes();
         for (int i = 0; i < attrs.getLength(); i++) {
             final Node a = attrs.item(i);
             if (unsafe(a.getNodeValue())) {
-                problems.add("The " + a.getNodeName() + " attribute of <" + e.getLocalName() + "> contains HTML that could run in a browser (scripts, event handlers or javascript: links).");
+                problems.add("Attribute " + a.getNodeName() + " of <" + e.getLocalName() + "> contains HTML that can run in a browser (scripts, event handlers or javascript: links).");
             }
         }
         final NodeList kids = e.getChildNodes();
@@ -167,7 +167,7 @@ public class EventXmlChecker {
             else if (k.getNodeType() == Node.PROCESSING_INSTRUCTION_NODE) problems.add("Processing instructions (<?...?>) are not allowed.");
         }
         if (unsafe(text.toString())) {
-            problems.add("<" + e.getLocalName() + "> contains HTML that could run in a browser (scripts, event handlers or javascript: links).");
+            problems.add("<" + e.getLocalName() + "> contains HTML that can run in a browser (scripts, event handlers or javascript: links).");
         }
     }
 
@@ -266,7 +266,7 @@ public class EventXmlChecker {
 
     private static String clean(String m) {
         if (m == null) return "unknown error";
-        if (m.contains("DOCTYPE")) return "DOCTYPE declarations (<!DOCTYPE …>) are not allowed";
+        if (m.contains("DOCTYPE")) return "DOCTYPE declarations are not allowed";
         // "cvc-complex-type.2.4.a: Invalid content ..." -> drop the spec code, mention the namespace once
         return m.replaceFirst("^cvc-[\\w.-]+:\\s*", "").replace("\"" + NS + "\":", "").replace("{" + NS + "}", "")
                 .replace('\n', ' ').trim();

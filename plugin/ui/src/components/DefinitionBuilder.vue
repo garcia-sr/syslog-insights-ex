@@ -16,7 +16,7 @@
     </header>
 
     <div v-if="loadError" class="sx-banner error" role="alert">
-      <div><strong>Could not prepare the builder</strong>{{ loadError }}</div>
+      <div><strong>Failed to load the definition builder</strong>{{ loadError }}</div>
     </div>
     <div v-if="loading" class="sx-loading"><div class="sx-spinner" aria-hidden="true"></div><span>Reading the message…</span></div>
 
@@ -34,7 +34,7 @@
               type="button"
               :aria-current="step === i + 1 ? 'step' : null"
               :disabled="i + 1 > reached"
-              :title="i + 1 > reached ? 'Finish the steps before this one first' : ''"
+              :title="i + 1 > reached ? 'Complete the previous steps first' : ''"
               :aria-label="stepSkipped(i + 1) ? `${t} (skipped: event definition not added)` : null"
               @click="goTo(i + 1)"
             >
@@ -117,8 +117,8 @@
           </p>
           <div v-if="removed" class="sx-removed" role="status">
             <span>
-              Parameter <b>{{ removed.name }}</b> removed. <code>{{ removed.part.text }}</code> is now exact text, so the rule
-              only matches messages with exactly this value.
+              Parameter <b>{{ removed.name }}</b> removed. <code>{{ removed.part.text }}</code> is now matched as exact text;
+              the rule matches only messages that contain this value.
             </span>
             <button class="sx-btn small" type="button" @click="allowAny">Allow any value</button>
             <button class="sx-btn small" type="button" @click="undoRemove">Undo</button>
@@ -147,14 +147,14 @@
             </tr>
           </tbody>
         </table>
-        <p v-else class="hint small">No parameters yet: the event will carry only what Syslogd adds itself (the message text, process, severity and so on).</p>
+        <p v-else class="hint small">No parameters defined. The event includes only the parameters set by Syslogd (message text, process, severity and others).</p>
         <ul v-if="nameProblems.length" class="sx-problems"><li v-for="n in nameProblems" :key="n">{{ n }}</li></ul>
         <p v-if="captureList.length" class="sx-name-note">
-          <strong>About names:</strong> pick names that say what the value is, so you and your team recognize them
-          later in log messages, alarms and notifications (<code>destinationPort</code>, not <code>value2</code>).
-          A name only has to be unique within this definition: each event carries the parameters of the one rule
-          that matched it, so reusing a name such as <code>sourceIp</code> in another definition is safe.
-          Syslogd's own names (<code>hostname</code>, <code>process</code>, <code>group1</code>, …) are taken.
+          <strong>Parameter names:</strong> use names that describe the value, as they appear in log messages, alarms
+          and notifications (for example <code>destinationPort</code> rather than <code>value2</code>). Names must be
+          unique within this definition only. Each event carries the parameters of the single rule that matched it, so
+          a name such as <code>sourceIp</code> can be reused in other definitions. Names set by Syslogd
+          (<code>hostname</code>, <code>process</code>, <code>group1</code>, …) are reserved.
         </p>
 
         <div class="sx-live" aria-live="polite">
@@ -208,10 +208,10 @@
           <span class="muted small">Uses the same events as the report ({{ rangeLabel }}).</span>
         </div>
 
-        <div v-if="testError" class="sx-banner error" role="alert"><div><strong>Test failed</strong>{{ testError }}</div></div>
+        <div v-if="testError" class="sx-banner error" role="alert"><div><strong>Failed to run the test</strong>{{ testError }}</div></div>
         <div v-if="test" class="sx-test">
           <div v-if="testStale" class="sx-removed stale" role="status">
-            <span>The expression changed since this test, so these results are out of date.</span>
+            <span>The expression has changed since the last test. These results are out of date.</span>
             <button class="sx-btn small" type="button" :disabled="testing" @click="runTest">Test again</button>
           </div>
           <ul class="sx-checks" :class="{ stale: testStale }">
@@ -223,9 +223,9 @@
               <b>Other messages:</b>{{ " " }}
               <template v-if="test.outsideMatchedMessages">
                 also matches {{ fmtNumber(test.outsideMatchedMessages) }} other distinct messages
-                ({{ fmtNumber(test.outsideMatchedEvents) }} events). Those would get this event too.
+                ({{ fmtNumber(test.outsideMatchedEvents) }} events). These messages would also be assigned this event.
               </template>
-              <template v-else>matches nothing outside this row.</template>
+              <template v-else>no matches outside this row.</template>
             </li>
             <li :class="speedClass">
               <b>Speed:</b> {{ fmtMicros(test.avgMicros) }} per message on average, slowest {{ fmtMicros(test.maxMicros) }}
@@ -233,7 +233,7 @@
             </li>
             <li v-if="test.stopped" class="bad"><b>Stopped:</b> {{ test.stopReason }}</li>
             <li v-if="!testStale && test.groupCount !== paramNames.length" class="bad">
-              <b>Parameters:</b> the expression has {{ test.groupCount }} capture group(s) but {{ paramNames.length }} parameter name(s).
+              <b>Parameters:</b> the expression has {{ test.groupCount }} capture group(s), but {{ paramNames.length }} parameter name(s) are defined.
             </li>
           </ul>
 
@@ -265,11 +265,11 @@
         <h2><span class="n">3</span>Event definition</h2>
         <div v-if="xmlDraft !== null" class="sx-banner info sx-xml-banner" role="status">
           <div>
-            <strong>You are editing the event XML directly.</strong>
-            The other fields are hidden because the XML below now decides everything. Only the UEI stays here, because
-            the Syslogd rule in step 4 uses it; the UEI in the XML must match it.
+            <strong>Editing the event XML directly.</strong>
+            The other fields are hidden while the XML is edited. The UEI field remains because the Syslogd rule in
+            step 4 uses it; the UEI in the XML must match.
           </div>
-          <button class="sx-btn" type="button" @click="discardXml">Discard XML changes and use the fields</button>
+          <button class="sx-btn" type="button" @click="discardXml">Discard XML changes</button>
         </div>
         <div class="sx-form">
           <label class="sx-field wide">
@@ -288,11 +288,11 @@
             />
           </label>
           <div v-if="labelPlaceholders.length" id="sx-label-todo" class="sx-todo wide" role="status">
-            <strong>Finish the label:</strong> replace
+            <strong>Event label incomplete:</strong> replace
             <code v-for="t in labelPlaceholders" :key="t" class="ph">{{ t }}</code>
-            with words. These mark the parts of the message that change; a label can't show them (it reads the same
-            for every event), so describe what happened instead, for example <i>Access list denied a connection</i>.
-            The values belong in the log message.
+            with descriptive text. Placeholders mark values that change between messages. The label is the same for
+            every event of this type and cannot contain values; describe the event instead (for example
+            <i>Access list denied a connection</i>) and include the values in the log message.
           </div>
           <div class="sx-field">
             <span id="sx-severity-label">Severity</span>
@@ -366,7 +366,7 @@
               <p>
                 A resolution clears the problem alarm whose <b>reduction key</b> equals this event's <b>clear key</b>.
                 Both are filled in with the values of each event, so they must name the same things.
-                Pick the problem's UEI above and the clear key is copied from it for you.
+                Selecting the problem UEI above copies its reduction key into this field.
               </p>
               <p><b>Example:</b> an interface goes down, then comes back up.</p>
               <table>
@@ -405,21 +405,21 @@
               @input="xmlDraft = $event.target.value"
             ></textarea>
             <p id="sx-xml-help" class="sx-note small">
-              Change anything the fields don't offer; once you type here, the XML decides. Before it is added, the XML is checked on the server
-              against the event schema of this OpenNMS (<code>eventconf.xsd</code>) and for safety: elements that run
-              commands or send events elsewhere (<code>autoaction</code>, <code>operaction</code>, <code>script</code>,
-              <code>tticket</code>, <code>forward</code>) and HTML that could run in a browser (scripts, event
-              handlers, <code>javascript:</code> links) are refused.
+              Use this to set options that are not available in the fields. Once edited, the XML replaces the fields.
+              Before it is added, the XML is validated against the event schema of this OpenNMS instance
+              (<code>eventconf.xsd</code>). Elements that run commands or forward events (<code>autoaction</code>,
+              <code>operaction</code>, <code>script</code>, <code>tticket</code>, <code>forward</code>) and HTML that
+              can run in a browser (scripts, event handlers, <code>javascript:</code> links) are not allowed.
             </p>
           </template>
           <pre v-else class="mono">{{ effectiveXml }}</pre>
         </details>
-        <div v-if="xmlCheckState === 'checking'" class="hint small">Checking the event XML…</div>
+        <div v-if="xmlCheckState === 'checking'" class="hint small">Validating the event XML…</div>
         <div v-else-if="xmlCheckState === 'failed'" class="sx-banner error" role="alert">
-          The event XML could not be checked ({{ xmlCheck.error }}), so it can't be added. Try again in a moment.
+          Failed to validate the event XML ({{ xmlCheck.error }}). The definition cannot be added until validation succeeds.
         </div>
         <div v-else-if="xmlCheckState === 'problems'" class="sx-banner error" role="alert">
-          <strong>The event XML did not pass the check</strong>
+          <strong>Event XML validation failed</strong>
           <ul class="sx-problems"><li v-for="p in xmlCheck.problems" :key="p">{{ p }}</li></ul>
         </div>
 
@@ -444,7 +444,7 @@
             class="sx-btn primary"
             type="button"
             :disabled="!!eventProblems.length || xmlCheckState !== 'ok' || eventSaving || !info?.admin"
-            :title="info?.admin ? '' : 'Only OpenNMS administrators (ROLE_ADMIN) can change the event configuration'"
+            :title="info?.admin ? '' : 'Requires the ROLE_ADMIN role'"
             @click="guided ? (confirmAdd = true) : saveEvent()"
           >
             {{ eventSaving ? 'Saving…' : 'Add to Event Configuration' }}
@@ -452,48 +452,47 @@
           <CopyButton v-if="!guided" :text="effectiveXml" what="event XML" />
           <button class="sx-btn" type="button" :disabled="!!eventProblems.length || xmlCheckState !== 'ok'" @click="download(`${sourceName || 'events'}.events.xml`, eventFileText)">Download</button>
         </div>
-        <p v-if="sourcesError" class="hint small warn">Could not list the event sources ({{ sourcesError }}). Choose “New source…” and type the name of an existing source to add to it.</p>
+        <p v-if="sourcesError" class="hint small warn">Failed to load the event sources ({{ sourcesError }}). Select “New source…” and enter the name of an existing source.</p>
         <p v-if="builtInChosenWarning" class="hint small warn">{{ builtInChosenWarning }}</p>
         <p v-if="!guided" class="sx-note small">
-          Not checked for duplicates: this always adds the definition to the chosen source and never changes or
-          deletes anything already there. If the UEI is already defined (here or in another source), OpenNMS uses the
-          first one in source order; edit or remove copies in the Event Configuration.
+          Duplicates are not checked. The definition is appended to the selected source; existing definitions are
+          never modified or deleted. If the UEI is already defined in this or another source, OpenNMS uses the first
+          definition in source order. Edit or remove definitions in the Event Configuration.
           <a :href="eventConfigUrl(selectedSource?.id)" target="_blank" rel="noopener">Check in Event Configuration ↗</a>
         </p>
         <ul v-if="eventProblems.length" class="sx-problems"><li v-for="p in eventProblems" :key="p">{{ p }}</li></ul>
         <p v-if="info && !info.admin" class="hint small">
-          Adding event definitions needs the OpenNMS admin role (ROLE_ADMIN). You can still copy or download the XML and send it to an administrator.
+          Adding event definitions requires the ROLE_ADMIN role. The XML can be {{ guided ? 'downloaded' : 'copied or downloaded' }} and sent to an administrator.
         </p>
-        <div v-if="eventError" class="sx-banner error" role="alert"><div><strong>Not saved</strong>{{ eventError }}</div></div>
+        <div v-if="eventError" class="sx-banner error" role="alert"><div><strong>Failed to add the event definition</strong>{{ eventError }}</div></div>
         <div v-if="eventResult" class="sx-banner ok" role="status">
           <div>
             <strong>Event definition added</strong>
-            Saved in the event source “{{ eventResult.sourceName }}”{{ eventResult.sourceCreated ? ', which was created for it' : '' }}. OpenNMS uses it right away.
+            Added to the event source “{{ eventResult.sourceName }}”{{ eventResult.sourceCreated ? ' (new source)' : '' }}. The definition is active immediately.
             <a :href="eventConfigUrl(eventResult.sourceId)" target="_blank" rel="noopener">Open Event Configuration in a new tab ↗</a>
             <template v-if="eventResult.copies > 1">
-              <br />Note: this UEI is now defined {{ eventResult.copies }} times ({{ eventResult.where }}). OpenNMS uses the
-              first one in source order; nothing was changed or removed, so review the copies in the Event Configuration.
+              <br />This UEI is now defined {{ eventResult.copies }} times ({{ eventResult.where }}). OpenNMS uses the first
+              definition in source order. Review the definitions in the Event Configuration.
             </template>
           </div>
         </div>
 
         <ConfirmDialog
           :open="confirmAdd"
-          title="Add this event definition?"
+          title="Add Event Definition"
           confirm-label="Add to Event Configuration"
           @confirm="confirmAdd = false; saveEvent()"
           @cancel="confirmAdd = false"
         >
           <p>
-            <code>{{ uei }}</code> will be added to the event source <b>{{ sourceName }}</b>{{ sourceChoice === NEW_SOURCE ? ' (a new source)' : '' }}.
+            This will add <code>{{ uei }}</code> to the event source <b>{{ sourceName }}</b>{{ sourceChoice === NEW_SOURCE ? ' (new source)' : '' }}.
           </p>
           <p>
-            <b>Syslog Insights Ex does not check for duplicates.</b> It only ever adds: nothing already in the Event
-            Configuration is changed or deleted. If this UEI is already defined, in {{ sourceName }} or in another
-            source, you end up with one more copy. OpenNMS allows that (there can be good reasons for it) and uses the
-            first one in source order. Editing or removing definitions is done in the Event Configuration.
+            Duplicates are not checked, and existing definitions are never modified or deleted. If this UEI is already
+            defined in {{ sourceName }} or another source, an additional copy is created and OpenNMS uses the first
+            definition in source order. Definitions can be edited or removed in the Event Configuration.
           </p>
-          <p>To see what is already there, open the Event Configuration in a new tab; this page stays as it is.</p>
+          <p>Are you sure you want to proceed?</p>
           <template #extra>
             <a class="sx-btn" :href="eventConfigUrl(selectedSource?.id)" target="_blank" rel="noopener">Check in Event Configuration ↗</a>
           </template>
@@ -504,8 +503,8 @@
       <section v-show="!guided || step === 4" class="sx-card sx-step">
         <h2><span class="n">4</span>Syslogd rule</h2>
         <p class="hint">
-          Syslogd checks each incoming message against its rules and gives the first match this UEI instead of a generic
-          one. Add the event definition first, so the new events have a label and severity from the start.
+          Syslogd matches each incoming message against its rules and assigns the UEI of the first matching rule
+          instead of a generic one. Add the event definition first so that new events have the correct label and severity.
         </p>
         <pre class="mono sx-pre">{{ ruleXmlText }}</pre>
         <div class="row actions">
@@ -518,72 +517,72 @@
             class="sx-btn primary"
             type="button"
             :disabled="!!ruleProblems.length || ruleSaving || !info?.admin"
-            :title="info?.admin ? '' : 'Only OpenNMS administrators can change the Syslogd configuration'"
+            :title="info?.admin ? '' : 'Requires the ROLE_ADMIN role'"
             @click="saveRule"
           >
             {{ ruleSaving ? 'Installing and reloading…' : 'Install on this server' }}
           </button>
-          <CopyButton :text="ruleXmlText" what="Syslogd rule" />
+          <CopyButton v-if="!guided" :text="ruleXmlText" what="Syslogd rule" />
           <button class="sx-btn" type="button" :disabled="!!ruleProblems.length" @click="download(`${fileName || 'custom'}.syslog.xml`, ruleFileText)">Download</button>
         </div>
         <ul v-if="ruleProblems.length" class="sx-problems"><li v-for="p in ruleProblems" :key="p">{{ p }}</li></ul>
         <p v-if="info && !info.admin" class="hint small">
-          Installing needs the OpenNMS admin role (ROLE_ADMIN). You can still copy or download the rule and send it to an administrator.
+          Installing rules requires the ROLE_ADMIN role. The rule can be {{ guided ? 'downloaded' : 'copied or downloaded' }} and sent to an administrator.
         </p>
         <p class="hint small">
-          By hand: save the file as <code>etc/syslog/{{ fileName || 'custom' }}.syslog.xml</code>, add
+          To install manually, save the file as <code>etc/syslog/{{ fileName || 'custom' }}.syslog.xml</code>, add
           <code>&lt;import-file&gt;syslog/{{ fileName || 'custom' }}.syslog.xml&lt;/import-file&gt;</code> to
           <code>syslogd-configuration.xml</code>, then reload Syslogd:
           <code>send-event.pl -p 'daemonName Syslogd' uei.opennms.org/internal/reloadDaemonConfig</code>
         </p>
-        <div v-if="ruleError" class="sx-banner error" role="alert"><div><strong>Not installed</strong>{{ ruleError }}</div></div>
+        <div v-if="ruleError" class="sx-banner error" role="alert"><div><strong>Failed to install the rule</strong>{{ ruleError }}</div></div>
         <div v-if="ruleResult" class="sx-banner" :class="ruleResult.reload === 'ok' ? 'ok' : 'caution'" role="status">
           <div>
             <strong>{{ ruleResult.ruleReplaced ? 'Rule updated' : 'Rule installed' }}</strong>
             {{ ruleResult.fileCreated ? 'Created' : 'Updated' }} <code>etc/{{ ruleResult.file }}</code>{{ ruleResult.importAdded ? ' and imported it from syslogd-configuration.xml' : '' }}.
             {{ ruleResult.reloadMessage }}
-            <br /><span class="muted small">Previous versions were saved in <code>etc/{{ ruleResult.backupDir }}</code>.</span>
+            <br /><span class="muted small">Previous versions saved to <code>etc/{{ ruleResult.backupDir }}</code>.</span>
           </div>
         </div>
       </section>
 
       <ConfirmDialog
         :open="!!leaving"
-        title="Leave the definition builder?"
-        confirm-label="Leave and lose changes"
-        cancel-label="Stay on this page"
+        title="Leave Definition Builder"
+        confirm-label="Discard changes and leave"
+        cancel-label="Stay on page"
         focus-cancel
         danger
         @confirm="confirmLeave"
         @cancel="leaving = null"
       >
-        <p>Your choices on this page are not saved anywhere yet{{ eventResult && !ruleResult ? ' (the event definition is saved, but the Syslogd rule is not installed)' : '' }}. If you leave now, they are lost.</p>
+        <p>Changes on this page have not been saved{{ eventResult && !ruleResult ? ' (the event definition was added, but the Syslogd rule is not installed)' : '' }}. Leaving this page discards them.</p>
+        <p>Are you sure you want to leave?</p>
       </ConfirmDialog>
 
       <ConfirmDialog
         :open="confirmSkipEvent"
-        :title="eventResult ? 'Continue with changes not added?' : 'Continue without adding the event definition?'"
-        :confirm-label="eventResult ? 'Continue without adding the changes' : 'Continue without adding'"
-        :cancel-label="eventResult ? 'Stay and add the changes' : 'Stay and add it'"
+        :title="eventResult ? 'Event Definition Changes Not Added' : 'Event Definition Not Added'"
+        confirm-label="Continue to Syslogd rule"
+        cancel-label="Back to event definition"
         focus-cancel
         @confirm="confirmSkipEvent = false; goTo(4, { acknowledged: true })"
         @cancel="confirmSkipEvent = false"
       >
         <p v-if="eventResult">
-          You changed the event definition after adding it. The Event Configuration still has the earlier version;
-          the changes on this page are not saved.
+          The event definition was modified after it was added. The Event Configuration still contains the previous
+          version.
         </p>
         <p v-else>
           The event definition for <code>{{ uei }}</code> has not been added to the Event Configuration.
         </p>
         <p>
-          That's fine if you are only looking around or want to install the rule later. But if the Syslogd rule is
-          installed without its event definition, matching messages arrive as events OpenNMS doesn't know: no label,
-          no severity of your choice and no alarm.
+          If the Syslogd rule is installed without a matching event definition, matching messages create events
+          without the label, severity and alarm settings defined here.
         </p>
         <p v-if="info && !info.admin">
-          Adding it needs the OpenNMS admin role. You can copy or download the event XML in step 3 and send it to an
-          administrator.
+          Adding event definitions requires the ROLE_ADMIN role. The event XML can be downloaded in step 3 and sent
+          to an administrator.
         </p>
       </ConfirmDialog>
 
@@ -802,7 +801,7 @@ const sourceGroups = computed(() => [
 const sourceName = computed(() => (sourceChoice.value === NEW_SOURCE ? newSourceName.value : sourceChoice.value))
 const selectedSource = computed(() => sources.value.find((x) => x.name === sourceName.value) || null)
 const builtInChosenWarning = computed(() => (sourceChoice.value !== NEW_SOURCE && isBuiltIn(sourceName.value)
-  ? `“${sourceName.value}” ships with OpenNMS. Your own definitions are easier to find, and to keep apart from OpenNMS' own, in a source of your own.`
+  ? `“${sourceName.value}” is a built-in OpenNMS event source. Custom definitions are easier to manage in a separate source.`
   : null))
 
 async function loadSources(select) {
@@ -849,7 +848,7 @@ async function lookUpProblem(text) {
     found = await searchEventDefinitions(text)
   } catch (e) {
     problemChoices.value = []
-    problemNote.value = { kind: 'warn', text: `Could not search the Event Configuration (${e.message}). Type the problem's UEI in full.` }
+    problemNote.value = { kind: 'warn', text: `Failed to search the Event Configuration (${e.message}). Enter the full problem UEI.` }
     if (!clearTouched.value) clearKey.value = derivedClearKey()
     return
   }
@@ -864,17 +863,17 @@ async function lookUpProblem(text) {
     const kind = def.alarm.alarmType === 1 ? 'ok' : 'warn'
     problemNote.value = {
       kind,
-      text: `Found in the source “${def.sourceName}”. Clear key copied from its reduction key (${def.alarm.reductionKey}), with %uei% written out.`
+      text: `Found in the event source “${def.sourceName}”. Clear key set from its reduction key (${def.alarm.reductionKey}), with %uei% replaced by the problem UEI.`
         + (kind === 'warn' ? ' Note: that event is not marked as a problem alarm (type 1).' : '')
         + (exact.length > 1 ? ` This UEI is defined ${exact.length} times; OpenNMS uses the first, which is the one used here.` : '')
     }
   } else if (exact.length) {
-    problemNote.value = { kind: 'warn', text: `That event (in “${exact[0].sourceName}”) does not raise an alarm, so there is nothing for this event to clear.` }
+    problemNote.value = { kind: 'warn', text: `This event (in “${exact[0].sourceName}”) does not raise an alarm and cannot be cleared.` }
     if (!clearTouched.value) clearKey.value = derivedClearKey()
   } else {
     if (!clearTouched.value) clearKey.value = derivedClearKey()
     if (UEI.test(text) && !problemChoices.value.some((e) => e.uei.startsWith(text))) {
-      problemNote.value = { kind: 'info', text: 'Not found in the Event Configuration. The clear key below is built from this event\'s own reduction key; check that it matches the problem\'s.' }
+      problemNote.value = { kind: 'info', text: 'UEI not found in the Event Configuration. The clear key is derived from this event\'s reduction key; verify that it matches the problem\'s reduction key.' }
     }
   }
 }
@@ -893,8 +892,8 @@ const clearKeyParamProblem = computed(() => {
   const have = new Set([...paramNames.value, ...RESERVED].map((n) => n.toLowerCase()))
   const missing = [...clearKey.value.matchAll(/%parm\[([^\]#]+)\]%/g)].map((m) => m[1]).filter((n) => !have.has(n.toLowerCase()))
   if (!missing.length) return null
-  return `The clear key uses ${missing.map((n) => `%parm[${n}]%`).join(', ')}, but this definition has no parameter with that name, `
-    + 'so it would never equal the problem\'s reduction key. In step 1, capture the matching part and give it the same name.'
+  return `Clear key references ${missing.map((n) => `%parm[${n}]%`).join(', ')}, which is not a parameter of this definition. `
+    + 'The clear key cannot match the problem\'s reduction key. In step 1, define a parameter with the same name.'
 })
 
 const labelTouched = ref(false)
@@ -958,26 +957,26 @@ const xmlCheckState = computed(() => {
 
 const eventProblems = computed(() => {
   const p = []
-  if (!UEI.test(uei.value)) p.push('The UEI must start with uei.opennms.org/ and use only letters, digits and . _ / -')
+  if (!UEI.test(uei.value)) p.push('UEI must start with uei.opennms.org/ and contain only letters, digits and . _ / -.')
   if (xmlDraft.value === null) {
-    if (!label.value.trim()) p.push('Give the event a label.')
-    else if (labelPlaceholders.value.length) p.push(`Finish the event label: replace ${labelPlaceholders.value.join(', ')} with words.`)
-    if (!logmsg.value.trim()) p.push('Give the event a log message.')
+    if (!label.value.trim()) p.push('Event label is required.')
+    else if (labelPlaceholders.value.length) p.push(`Event label contains placeholders: ${labelPlaceholders.value.join(', ')}.`)
+    if (!logmsg.value.trim()) p.push('Log message is required.')
   } else {
     const ph = [...new Set(xmlLabel.value.match(/\{[A-Za-z][\w-]*\}/g) || [])]
-    if (ph.length) p.push(`Finish the event label in the XML: replace ${ph.join(', ')} with words.`)
+    if (ph.length) p.push(`Event label in the XML contains placeholders: ${ph.join(', ')}.`)
   }
-  if (!sourceName.value) p.push('Choose an event source, or name a new one.')
+  if (!sourceName.value) p.push('Event source is required.')
   else if (sourceChoice.value === NEW_SOURCE && !/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,127}$/.test(sourceName.value)) {
-    p.push('Name the new source with letters, digits, spaces and . _ - (start with a letter or digit).')
+    p.push('Source name must start with a letter or digit and contain only letters, digits, spaces and . _ -.')
   } else if (sourceChoice.value === NEW_SOURCE && sources.value.some((x) => x.name.toLowerCase() === sourceName.value.toLowerCase())) {
-    p.push(`A source called “${sourceName.value}” already exists; choose it from the list instead.`)
+    p.push(`An event source named “${sourceName.value}” already exists. Select it from the list.`)
   }
   if (lastSaved.value && lastSaved.value === effectiveXml.value + sourceName.value) {
-    p.push('This definition was just added. Change something to add another one (each click adds a new copy).')
+    p.push('This definition has already been added. Modify it to add another definition.')
   }
-  if (xmlDraft.value === null && alarm.value && !reductionKey.value.trim()) p.push('An alarm needs a reduction key.')
-  if (xmlDraft.value === null && alarm.value && alarmType.value === 2 && !clearKey.value.trim()) p.push('A resolution needs the clear key of the problem it clears.')
+  if (xmlDraft.value === null && alarm.value && !reductionKey.value.trim()) p.push('Reduction key is required when an alarm is raised.')
+  if (xmlDraft.value === null && alarm.value && alarmType.value === 2 && !clearKey.value.trim()) p.push('Clear key is required for a resolution.')
   return p
 })
 
@@ -1029,13 +1028,13 @@ const ruleFileText = computed(() => syslogFileXml(rule.value))
 
 const ruleProblems = computed(() => {
   const p = []
-  if (!regex.value) p.push('The regular expression is empty.')
-  if (!UEI.test(uei.value)) p.push('Set a valid UEI in the event definition (step 3).')
-  if (!FILE_NAME.test(fileName.value)) p.push('Use a rule file name of letters, digits, - and _ (without .syslog.xml).')
+  if (!regex.value) p.push('Regular expression is required.')
+  if (!UEI.test(uei.value)) p.push('A valid UEI is required (step 3).')
+  if (!FILE_NAME.test(fileName.value)) p.push('Rule file name must contain only letters, digits, - and _ (without .syslog.xml).')
   const existing = (info.value?.syslogFiles || []).find((f) => f.name.toLowerCase() === fileName.value.toLowerCase())
-  if (existing && !existing.managed) p.push(`syslog/${existing.name}.syslog.xml was not created by Syslog Insights Ex and will not be changed; choose another name.`)
+  if (existing && !existing.managed) p.push(`syslog/${existing.name}.syslog.xml is not managed by Syslog Insights Ex and cannot be modified. Choose a different file name.`)
   if (test.value && test.value.groupCount !== paramNames.value.length && regex.value === lastTestedRegex.value) {
-    p.push('The number of parameter names does not match the capture groups.')
+    p.push('The number of parameter names does not match the number of capture groups.')
   }
   return p.concat(nameProblems.value)
 })
