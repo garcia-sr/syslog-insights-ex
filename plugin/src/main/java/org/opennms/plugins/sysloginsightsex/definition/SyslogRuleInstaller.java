@@ -33,8 +33,9 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li>Only files this plugin created are changed (they carry {@link #MARKER}); the rule files that ship
  *       with OpenNMS, or that someone wrote by hand, are never touched.</li>
- *   <li>A rule with the same UEI as an existing one in the file replaces it, so saving twice does not
- *       create duplicates.</li>
+ *   <li>Rules are only ever appended; nothing existing is replaced or removed. When Syslogd already has a rule
+ *       for the same UEI (in any file it loads), the install is refused unless the user confirmed it, and an
+ *       identical rule (same expression, process and parameters) is always refused.</li>
  *   <li>Both files are copied to {@code etc/syslog-insights-ex-backups/<time>/} before they change, the
  *       result must parse as XML, and each file is replaced in one step (write to a temp file, then move).</li>
  * </ul>
@@ -46,14 +47,40 @@ public class SyslogRuleInstaller {
     public static final Pattern FILE_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,63}");
     public static final Pattern PARAM_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_-]{0,63}");
     public static final Pattern UEI = Pattern.compile("uei\\.opennms\\.org/[A-Za-z0-9_./-]{1,200}");
-    private static final Pattern UEI_MATCH_BLOCK = Pattern.compile("(?s)[ \\t]*<ueiMatch>.*?</ueiMatch>[ \\t]*\\r?\\n?");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneId.systemDefault());
 
     /** A rule as the builder page sends it. */
     public record Rule(String fileName, String uei, String regex, String process, List<String> params) {
     }
 
-    public record Outcome(String file, boolean fileCreated, boolean ruleReplaced, boolean importAdded, String backupDir) {
+    public record Outcome(String file, boolean fileCreated, boolean importAdded, String backupDir) {
+    }
+
+    /**
+     * A rule Syslogd already has for a UEI.
+     *
+     * @param file      where it is, relative to etc (syslogd-configuration.xml or syslog/....syslog.xml)
+     * @param order     its position among all rules Syslogd loads (1 = checked first)
+     * @param managed   whether the file is one this plugin manages
+     * @param identical same expression, process and parameters as the rule being installed
+     * @param before    checked before the rule being installed would be (so it wins for messages both match)
+     */
+    public record ExistingRule(String file, int order, String matchType, String expression, String process,
+                               List<String> params, boolean managed, boolean identical, boolean before) {
+    }
+
+    /** Refused because Syslogd already has a rule for this UEI and the user has not confirmed adding another. */
+    public static class ExistingRulesException extends IllegalStateException {
+        private final List<ExistingRule> rules;
+
+        public ExistingRulesException(String message, List<ExistingRule> rules) {
+            super(message);
+            this.rules = List.copyOf(rules);
+        }
+
+        public List<ExistingRule> rules() {
+            return rules;
+        }
     }
 
     public record RuleFile(String name, boolean managed, List<String> ueis) {
@@ -104,7 +131,25 @@ public class SyslogRuleInstaller {
     }
 
     public synchronized Outcome install(Rule rule) throws Exception {
+        return install(rule, false);
+    }
+
+    /**
+     * Appends the rule. With existing rules for the same UEI, {@code confirmed} must be true; an identical rule is
+     * refused either way.
+     */
+    public synchronized Outcome install(Rule rule, boolean confirmed) throws Exception {
         validate(rule);
+        final List<ExistingRule> existing = findRules(rule);
+        final List<ExistingRule> same = existing.stream().filter(ExistingRule::identical).toList();
+        if (!same.isEmpty()) {
+            throw new ExistingRulesException("An identical rule for " + rule.uei() + " is already installed in "
+                    + same.get(0).file() + ". No changes were made.", existing);
+        }
+        if (!existing.isEmpty() && !confirmed) {
+            throw new ExistingRulesException("Syslogd already has " + existing.size() + " rule(s) for " + rule.uei()
+                    + ". Confirm to add another rule.", existing);
+        }
         final Path syslogDir = etc.resolve("syslog");
         final Path ruleFile = syslogDir.resolve(rule.fileName() + ".syslog.xml");
         final Path mainFile = etc.resolve("syslogd-configuration.xml");
@@ -115,35 +160,20 @@ public class SyslogRuleInstaller {
         final boolean exists = Files.exists(ruleFile);
         final String block = ueiMatch(rule);
         String content;
-        boolean replaced = false;
         if (exists) {
             content = Files.readString(ruleFile, StandardCharsets.UTF_8);
             if (!content.contains(MARKER)) {
                 throw new NotManagedException("syslog/" + ruleFile.getFileName() + " is not managed by Syslog Insights Ex and cannot be modified. Choose a different file name.");
             }
-            final String ueiTag = "<uei>" + escape(rule.uei()) + "</uei>";
-            final Matcher m = UEI_MATCH_BLOCK.matcher(content);
-            final StringBuilder sb = new StringBuilder();
-            while (m.find()) {
-                if (!replaced && m.group().contains(ueiTag)) {
-                    m.appendReplacement(sb, Matcher.quoteReplacement(block));
-                    replaced = true;
-                } else {
-                    m.appendReplacement(sb, Matcher.quoteReplacement(m.group()));
-                }
+            // Append only: existing rules in the file stay as they are.
+            final int end = content.lastIndexOf("</ueiList>");
+            if (end < 0) {
+                throw new IllegalStateException("syslog/" + ruleFile.getFileName() + " has no <ueiList> element. Correct or remove the file first.");
             }
-            m.appendTail(sb);
-            content = sb.toString();
-            if (!replaced) {
-                final int end = content.lastIndexOf("</ueiList>");
-                if (end < 0) {
-                    throw new IllegalStateException("syslog/" + ruleFile.getFileName() + " has no <ueiList> element. Correct or remove the file first.");
-                }
-                content = content.substring(0, end) + block + "    " + content.substring(end);
-            }
+            content = content.substring(0, end) + block + "    " + content.substring(end);
         } else {
             content = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-                    + "<!-- " + MARKER + ". Rules are added and replaced from its definition builder;\n"
+                    + "<!-- " + MARKER + ". Rules are added (never replaced) from its definition builder;\n"
                     + "     hand edits are kept, but keep this comment or the plugin will stop updating the file. -->\n"
                     + "<syslogd-configuration-group>\n"
                     + "    <ueiList>\n"
@@ -179,8 +209,95 @@ public class SyslogRuleInstaller {
         if (importAdded) {
             writeAtomically(mainFile, main);
         }
-        LOG.info("Syslog Insights Ex: {} rule for {} in {} (backup in {})", replaced ? "replaced" : "added", rule.uei(), ruleFile, backup);
-        return new Outcome(importPath, !exists, replaced, importAdded, etc.relativize(backup).toString());
+        LOG.info("Syslog Insights Ex: added rule for {} in {} ({} existing rule(s) for this UEI; backup in {})",
+                rule.uei(), ruleFile, existing.size(), backup);
+        return new Outcome(importPath, !exists, importAdded, etc.relativize(backup).toString());
+    }
+
+    /**
+     * The rules Syslogd loads for the rule's UEI, in the order Syslogd checks them: the {@code <ueiMatch>} elements
+     * of syslogd-configuration.xml, then those of each {@code <import-file>} in order. {@code before} assumes the
+     * new rule is appended to {@code syslog/<fileName>.syslog.xml}.
+     */
+    public List<ExistingRule> findRules(Rule rule) throws Exception {
+        final List<ExistingRule> out = new ArrayList<>();
+        final Path mainFile = etc.resolve("syslogd-configuration.xml");
+        if (!Files.isRegularFile(mainFile)) {
+            return out;
+        }
+        final List<String> files = new ArrayList<>();
+        files.add("syslogd-configuration.xml");
+        final org.w3c.dom.Document main = parse(mainFile);
+        final org.w3c.dom.NodeList imports = main.getElementsByTagName("import-file");
+        for (int i = 0; i < imports.getLength(); i++) {
+            files.add(imports.item(i).getTextContent().trim());
+        }
+        final String target = rule.fileName() == null ? null : "syslog/" + rule.fileName() + ".syslog.xml";
+        final int targetIndex = target == null || !files.contains(target) ? Integer.MAX_VALUE : files.indexOf(target);
+        int order = 0;
+        for (int f = 0; f < files.size(); f++) {
+            final Path path = etc.resolve(files.get(f)).normalize();
+            if (!path.startsWith(etc) || !Files.isRegularFile(path)) {
+                continue;
+            }
+            final org.w3c.dom.Document doc = f == 0 ? main : parse(path);
+            final boolean managed = Files.readString(path, StandardCharsets.UTF_8).contains(MARKER);
+            final org.w3c.dom.NodeList rules = doc.getElementsByTagName("ueiMatch");
+            for (int r = 0; r < rules.getLength(); r++) {
+                order++;
+                final org.w3c.dom.Element e = (org.w3c.dom.Element) rules.item(r);
+                if (!rule.uei().equals(text(e, "uei"))) {
+                    continue;
+                }
+                final org.w3c.dom.Element match = first(e, "match");
+                final org.w3c.dom.Element process = first(e, "process-match");
+                final String type = match == null ? "" : match.getAttribute("type");
+                final String expression = match == null ? "" : match.getAttribute("expression");
+                final String proc = process == null ? null : process.getAttribute("expression");
+                final List<String> params = new ArrayList<>();
+                final org.w3c.dom.NodeList pa = e.getElementsByTagName("parameter-assignment");
+                for (int i = 0; i < pa.getLength(); i++) {
+                    final org.w3c.dom.Element p = (org.w3c.dom.Element) pa.item(i);
+                    params.add(p.getAttribute("matching-group") + "=" + p.getAttribute("parameter-name"));
+                }
+                final List<String> wanted = new ArrayList<>();
+                final List<String> names = rule.params() == null ? List.of() : rule.params();
+                for (int i = 0; i < names.size(); i++) {
+                    wanted.add((i + 1) + "=" + names.get(i));
+                }
+                final boolean identical = "regex".equals(type) && expression.equals(rule.regex())
+                        && Objects.equals(blankToNull(proc), blankToNull(rule.process())) && params.equals(wanted);
+                out.add(new ExistingRule(files.get(f), order, type, expression, blankToNull(proc), params, managed,
+                        identical, f <= targetIndex));
+            }
+        }
+        return out;
+    }
+
+    private static org.w3c.dom.Document parse(Path file) throws Exception {
+        final DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
+        f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        try {
+            f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        } catch (Exception ignored) {
+            // not supported by this parser
+        }
+        f.setExpandEntityReferences(false);
+        return f.newDocumentBuilder().parse(file.toFile());
+    }
+
+    private static org.w3c.dom.Element first(org.w3c.dom.Element parent, String name) {
+        final org.w3c.dom.NodeList l = parent.getElementsByTagName(name);
+        return l.getLength() == 0 ? null : (org.w3c.dom.Element) l.item(0);
+    }
+
+    private static String text(org.w3c.dom.Element parent, String name) {
+        final org.w3c.dom.Element e = first(parent, name);
+        return e == null ? null : e.getTextContent().trim();
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s;
     }
 
     static void validate(Rule r) {

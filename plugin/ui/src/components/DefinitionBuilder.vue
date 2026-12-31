@@ -505,6 +505,7 @@
         <p class="hint">
           Syslogd matches each incoming message against its rules and assigns the UEI of the first matching rule
           instead of a generic one. Add the event definition first so that new events have the correct label and severity.
+          Rules are only added; existing rules are not modified.
         </p>
         <pre class="mono sx-pre">{{ ruleXmlText }}</pre>
         <div class="row actions">
@@ -518,7 +519,7 @@
             type="button"
             :disabled="!!ruleProblems.length || ruleSaving || !info?.admin"
             :title="info?.admin ? '' : 'Requires the ROLE_ADMIN role'"
-            @click="saveRule"
+            @click="saveRule()"
           >
             {{ ruleSaving ? 'Installing and reloading…' : 'Install on this server' }}
           </button>
@@ -535,15 +536,49 @@
           <code>syslogd-configuration.xml</code>, then reload Syslogd:
           <code>send-event.pl -p 'daemonName Syslogd' uei.opennms.org/internal/reloadDaemonConfig</code>
         </p>
-        <div v-if="ruleError" class="sx-banner error" role="alert"><div><strong>Failed to install the rule</strong>{{ ruleError }}</div></div>
-        <div v-if="ruleResult" class="sx-banner" :class="ruleResult.reload === 'ok' ? 'ok' : 'caution'" role="status">
+        <div v-if="ruleError" class="sx-banner error" role="alert">
           <div>
-            <strong>{{ ruleResult.ruleReplaced ? 'Rule updated' : 'Rule installed' }}</strong>
-            {{ ruleResult.fileCreated ? 'Created' : 'Updated' }} <code>etc/{{ ruleResult.file }}</code>{{ ruleResult.importAdded ? ' and imported it from syslogd-configuration.xml' : '' }}.
-            {{ ruleResult.reloadMessage }}
-            <br /><span class="muted small">Previous versions saved to <code>etc/{{ ruleResult.backupDir }}</code>.</span>
+            <strong>Failed to install the rule</strong>{{ ruleError }}
+            <ul v-if="identicalRules.length" class="sx-existing-rules">
+              <li v-for="r in identicalRules" :key="r.file + r.order"><code>etc/{{ r.file }}</code>, position {{ r.order }} in Syslogd's rule order</li>
+            </ul>
           </div>
         </div>
+        <div v-if="ruleResult" class="sx-banner" :class="ruleResult.reload === 'ok' ? 'ok' : 'caution'" role="status">
+          <div>
+            <strong>Rule installed</strong>
+            {{ ruleResult.fileCreated ? 'Created' : 'Updated' }} <code>etc/{{ ruleResult.file }}</code>{{ ruleResult.importAdded ? ' and imported it from syslogd-configuration.xml' : '' }}.
+            {{ ruleResult.reloadMessage }}
+            <br /><span class="muted small">Existing rules were not modified. Previous file versions saved to <code>etc/{{ ruleResult.backupDir }}</code>.</span>
+          </div>
+        </div>
+        <ConfirmDialog
+          :open="!!existingRules.length"
+          title="Syslogd Rule Already Exists"
+          confirm-label="Add rule"
+          focus-cancel
+          @confirm="confirmExistingRules"
+          @cancel="existingRules = []"
+        >
+          <p>
+            Syslogd already has {{ existingRules.length === 1 ? 'a rule' : `${existingRules.length} rules` }} for
+            <code>{{ uei }}</code>:
+          </p>
+          <ul class="sx-existing-rules">
+            <li v-for="r in existingRules" :key="r.file + r.order">
+              <code>etc/{{ r.file }}</code>, position {{ r.order }} in Syslogd's rule order{{ r.managed ? '' : ' (not managed by Syslog Insights Ex)' }}
+              <div class="mono small">{{ r.matchType }}: {{ r.expression }}</div>
+              <div v-if="r.process" class="mono small">process: {{ r.process }}</div>
+              <div v-if="r.params.length" class="mono small">parameters: {{ r.params.join(', ') }}</div>
+            </li>
+          </ul>
+          <p>
+            The new rule is appended to <code>etc/syslog/{{ fileName }}.syslog.xml</code>. Existing rules are not
+            modified. Syslogd uses the first rule that matches a message<template v-if="existingRules.some((r) => r.before)">,
+            so messages that also match an existing rule listed above continue to use that rule</template>.
+          </p>
+          <p>Are you sure you want to proceed?</p>
+        </ConfirmDialog>
       </section>
 
       <ConfirmDialog
@@ -1045,21 +1080,36 @@ const testedRegex = ref('')
 const ruleSaving = ref(false)
 const ruleError = ref(null)
 const ruleResult = ref(null)
+/** Rules Syslogd already has for this UEI, shown for confirmation before another one is added. */
+const existingRules = ref([])
+const identicalRules = ref([])
 
-async function saveRule() {
+async function saveRule(confirm = false) {
   ruleSaving.value = true
   ruleError.value = null
   ruleResult.value = null
+  identicalRules.value = []
   try {
     ruleResult.value = await installSyslogRule({
-      file: fileName.value, uei: uei.value, regex: regex.value, process: processExpr.value || '', param: paramNames.value
+      file: fileName.value, uei: uei.value, regex: regex.value, process: processExpr.value || '', param: paramNames.value,
+      confirm: confirm ? 'true' : ''
     })
     getDefinitionInfo().then((i) => { info.value = i }).catch(() => {})
   } catch (e) {
-    ruleError.value = e.message
+    if (e.code === 'existing-rules' && !confirm) {
+      existingRules.value = e.body?.rules || []
+    } else {
+      if (e.code === 'identical-rule') identicalRules.value = (e.body?.rules || []).filter((r) => r.identical)
+      ruleError.value = e.message
+    }
   } finally {
     ruleSaving.value = false
   }
+}
+
+function confirmExistingRules() {
+  existingRules.value = []
+  saveRule(true)
 }
 
 // ---- start

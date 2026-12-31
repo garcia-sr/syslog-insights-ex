@@ -8,10 +8,11 @@ export const contextPath = (() => {
 const base = `${contextPath}/rest/syslog-insights-ex`
 
 export class ApiError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, body = null) {
     super(message)
     this.status = status
     this.code = code
+    this.body = body
   }
 }
 
@@ -81,7 +82,7 @@ async function send(url, { method = 'GET', body, type } = {}) {
   }
   if (!resp.ok) {
     const message = parsed?.message || parsed?.error || (text && text.length < 300 && !text.startsWith('<') ? text : null)
-    throw new ApiError(resp.status, parsed?.error || 'http', message || `Request failed (HTTP ${resp.status}).`)
+    throw new ApiError(resp.status, parsed?.error || 'http', message || `Request failed (HTTP ${resp.status}).`, parsed)
   }
   return parsed ?? text
 }

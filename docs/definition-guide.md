@@ -318,6 +318,18 @@ Leave **Rule file** as `SyslogInsightsEx` (or choose a name per vendor, such as 
 there yet, keeps a backup of what it changed, and reloads Syslogd. *Syslogd reloaded its configuration* means
 it's live, usually within a second.
 
+The plugin only ever **adds** a rule; it never changes or removes one that is already there. If Syslogd already
+has a rule for the same UEI, in this file or any other, it stops and shows that rule first:
+
+![Syslogd already has a rule for this UEI](images/guide/6a-existing-rule.png)
+
+The list shows where each rule is (file and position), its expression, process and parameters. **Cancel** (the
+default) changes nothing. **Add rule** adds yours as well, after the existing ones in the same file. Two rules for
+one UEI is unusual but allowed, for example to recognize two formats of the same message. Remember that Syslogd
+uses the first rule that matches: if a message matches both, the rule listed first keeps winning. A rule that is
+exactly the same as one already installed (same expression, process and parameters) is refused, since it would
+change nothing.
+
 ### The result
 
 The next matching message arrives as its own event:
@@ -435,8 +447,8 @@ the word before the value (`port 22` → `port`).
 |---|---|
 | **Rule preview** | The `<ueiMatch>` exactly as it will be saved. |
 | **Rule file** | The file under `etc/syslog/` (without `.syslog.xml`). Suggestions list the files Syslog Insights Ex manages. Files that ship with OpenNMS or were written by hand can't be chosen. |
-| **Install on this server** | Saves the rule, makes Syslogd load the file, backs up what changed and reloads Syslogd. Admins only. |
-| **Copy** / **Download** | The rule, or a complete rule file, for review or to install by hand (the steps are shown under the buttons). |
+| **Install on this server** | Adds the rule, makes Syslogd load the file, backs up what changed and reloads Syslogd. Asks first if Syslogd already has a rule for the UEI. Admins only. |
+| **Copy** (Advanced) / **Download** | The rule, or a complete rule file, for review or to install by hand (the steps are shown under the buttons). |
 
 ## How the regular expression is built
 
@@ -471,7 +483,7 @@ take you away. Once both the event is added and the rule installed, you can leav
 | Button | Changes |
 |---|---|
 | **Add to Event Configuration** | One more event definition in the chosen event source (and the source itself, if you chose a new one), stored in the OpenNMS database, after it passed the XML check. Nothing existing is changed or deleted. |
-| **Install on this server** | `etc/syslog/<file>.syslog.xml` (created or updated), one `<import-file>` line in `etc/syslogd-configuration.xml` (only the first time), and a Syslogd reload. Before each change, the old files are copied to `etc/syslog-insights-ex-backups/<date-time>/`. |
+| **Install on this server** | One more rule at the end of `etc/syslog/<file>.syslog.xml` (the file is created the first time; existing rules are not changed), one `<import-file>` line in `etc/syslogd-configuration.xml` (only the first time), and a Syslogd reload. Before each change, the old files are copied to `etc/syslog-insights-ex-backups/<date-time>/`. |
 
 To undo:
 

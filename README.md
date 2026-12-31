@@ -206,8 +206,10 @@ see the **[definition guide](docs/definition-guide.md)**.
 4. **Syslogd rule.** **Install on this server** (OpenNMS admins only) writes the `<ueiMatch>` into
    `etc/syslog/<file>.syslog.xml`, adds the `<import-file>` to `syslogd-configuration.xml` if needed, and reloads
    Syslogd, which confirms in about a second. The plugin only ever changes rule files it created itself (they
-   carry a "Managed by Syslog Insights Ex" comment); a rule with the same UEI replaces the old one; both files are
-   copied to `etc/syslog-insights-ex-backups/<date-time>/` before any change.
+   carry a "Managed by Syslog Insights Ex" comment), and only ever adds a rule: existing rules are never changed
+   or removed. If Syslogd already has a rule for the same UEI (in any rule file), the plugin lists it and asks
+   before adding another; an identical rule is refused. Both files are copied to
+   `etc/syslog-insights-ex-backups/<date-time>/` before any change.
 
 Leaving the builder with unsaved choices (Back to the report, the browser's Back button, another OpenNMS page,
 closing or reloading the tab) asks for confirmation first.

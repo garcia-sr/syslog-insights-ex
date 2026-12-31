@@ -117,8 +117,10 @@ public interface SyslogInsightsRestService {
                        @QueryParam("confirm") @DefaultValue("false") boolean confirm);
 
     /**
-     * Admins only: adds (or replaces, by UEI) a rule in etc/syslog/{file}.syslog.xml, imports that file from
-     * syslogd-configuration.xml, and reloads Syslogd.
+     * Admins only: appends a rule to etc/syslog/{file}.syslog.xml, imports that file from syslogd-configuration.xml,
+     * and reloads Syslogd. Existing rules are never changed. If Syslogd already has a rule for the UEI, nothing is
+     * written and 409 {@code existing-rules} lists them, unless {@code confirm} is true; an identical rule is always
+     * refused ({@code identical-rule}).
      *
      * @param params parameter names for capture groups 1..n, in order
      */
@@ -131,7 +133,8 @@ public interface SyslogInsightsRestService {
                                @FormParam("uei") String uei,
                                @FormParam("regex") String regex,
                                @FormParam("process") String process,
-                               @FormParam("param") List<String> params);
+                               @FormParam("param") List<String> params,
+                               @FormParam("confirm") @DefaultValue("false") boolean confirm);
 
     /**
      * Checks one {@code <event>} definition before it is added to the Event Configuration: safe parsing, the running

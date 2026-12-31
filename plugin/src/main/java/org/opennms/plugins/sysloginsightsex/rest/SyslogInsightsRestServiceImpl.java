@@ -207,7 +207,7 @@ public class SyslogInsightsRestServiceImpl implements SyslogInsightsRestService 
     }
 
     @Override
-    public Response installSyslogRule(SecurityContext security, String file, String uei, String regex, String process, List<String> params) {
+    public Response installSyslogRule(SecurityContext security, String file, String uei, String regex, String process, List<String> params, boolean confirm) {
         if (installer == null || reloader == null) {
             return json(501, JsonWriter.error("unavailable", "Rule installation is not available."));
         }
@@ -216,15 +216,27 @@ public class SyslogInsightsRestServiceImpl implements SyslogInsightsRestService 
         }
         try {
             final SyslogRuleInstaller.Outcome o = installer.install(new SyslogRuleInstaller.Rule(
-                    trim(file), trim(uei), regex, process == null || process.isBlank() ? null : process, params == null ? List.of() : params));
+                    trim(file), trim(uei), regex, process == null || process.isBlank() ? null : process, params == null ? List.of() : params), confirm);
             final SyslogdReloader.Result reload = reloader.reload(Duration.ofSeconds(20));
             LOG.info("Syslog Insights Ex: {} installed syslog rule {} in {}; reload {}",
                     security.getUserPrincipal() == null ? "?" : security.getUserPrincipal().getName(), uei, o.file(), reload.status());
             return json(200, new JsonWriter().beginObject()
-                    .field("file", o.file()).field("fileCreated", o.fileCreated()).field("ruleReplaced", o.ruleReplaced())
+                    .field("file", o.file()).field("fileCreated", o.fileCreated())
                     .field("importAdded", o.importAdded()).field("backupDir", o.backupDir())
                     .field("reload", reload.status()).field("reloadMessage", reload.message())
                     .endObject().toString());
+        } catch (SyslogRuleInstaller.ExistingRulesException e) {
+            final boolean identical = e.rules().stream().anyMatch(SyslogRuleInstaller.ExistingRule::identical);
+            final JsonWriter w = new JsonWriter().beginObject()
+                    .field("error", identical ? "identical-rule" : "existing-rules")
+                    .field("message", e.getMessage()).name("rules").beginArray();
+            for (SyslogRuleInstaller.ExistingRule r : e.rules()) {
+                w.beginObject().field("file", r.file()).field("order", r.order()).field("matchType", r.matchType())
+                        .field("expression", r.expression()).field("process", r.process()).field("params", r.params())
+                        .field("managed", r.managed()).field("identical", r.identical()).field("before", r.before())
+                        .endObject();
+            }
+            return json(409, w.endArray().endObject().toString());
         } catch (SyslogRuleInstaller.NotManagedException e) {
             return json(409, JsonWriter.error("not-managed", e.getMessage()));
         } catch (IllegalStateException e) {
