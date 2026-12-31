@@ -137,6 +137,18 @@ device apart from one every device sends (which usually means a configuration or
 
 ![By node heatmap](docs/images/by-node.png)
 
+### Devices behind a Minion
+
+Syslog that devices send to a Minion shows up here like any other syslog, with nothing extra to set up in the
+plugin: the Minion passes it to OpenNMS, which stores it in the same database the plugin reads. Syslogd must be
+enabled on the OpenNMS server. Messages from all locations are counted together; look for the device's node label
+under **By node** or in a row's **Top nodes**.
+
+For Minion messages, OpenNMS finds the node by the **hostname in the syslog header** (or the sender's IP address if
+the header has none). To see the node label, the node must be in the Minion's location, and that hostname must be the
+node's IP address or a name the Minion can resolve to it. Otherwise the message is still counted, but listed under
+the hostname or IP address.
+
 ### Grouping similar messages
 
 With grouping **on** (the default), `Interface Gi1/0/1, changed state to down` and
