@@ -170,7 +170,7 @@ lighter means more events:
 
 ### Creating a definition
 
-Expand a row and click **Create definition**. The page that opens walks through four steps, either one at a
+Expand a row and click **Create definition**. The page that opens walks through five steps, either one at a
 time, in order, with a progress bar (**Basic**, the default) or all on one page for experienced users
 (**Advanced**). For a full,
 step-by-step example (a firewall message with four parameters, ending with the triggered event and its alarm),
@@ -211,6 +211,12 @@ see the **[definition guide](docs/definition-guide.md)**.
    or removed. If Syslogd already has a rule for the same UEI (in any rule file), the plugin lists it and asks
    before adding another; an identical rule is refused. Both files are copied to
    `etc/syslog-insights-ex-backups/<date-time>/` before any change.
+5. **Test.** **Send test message** (OpenNMS admins only) proves that the rule and the event definition work: the
+   plugin sends one copy of the row's example message to Syslogd on the OpenNMS server, waits for the event
+   (usually about a second) and links to it and to its alarm. The message is never typed by the user: it is the
+   stored example message, sent only if the installed rule matches it, only to this server's own Syslogd, and at
+   most one test every 10 seconds. The test event comes from the OpenNMS server, not from the original device, so
+   it has no node; if the definition raises an alarm, clear the test alarm afterwards.
 
 Leaving the builder with unsaved choices (Back to the report, the browser's Back button, another OpenNMS page,
 closing or reloading the tab) asks for confirmation first.
@@ -222,8 +228,8 @@ the start. Syslogd uses the first rule that matches, so a rule in a file importe
 ## Permissions: who can change definitions
 
 Looking is open to everyone; changing the server is for administrators only. Everyone who can see the report can
-also open the definition builder, test expressions, and copy or download the results. Saving an event definition
-or installing a Syslogd rule needs the OpenNMS **admin role (`ROLE_ADMIN`)**, the same role OpenNMS itself
+also open the definition builder, test expressions, and copy or download the results. Saving an event definition,
+installing a Syslogd rule or sending a test message needs the OpenNMS **admin role (`ROLE_ADMIN`)**, the same role OpenNMS itself
 requires for its configuration screens.
 
 | In Syslog Insights Ex | Required role | Enforced by |
@@ -231,6 +237,10 @@ requires for its configuration screens.
 | View the report, export, open the builder, test, copy, download | `ROLE_USER` | OpenNMS |
 | **Add to Event Configuration** | `ROLE_ADMIN` | OpenNMS (Event Configuration API) |
 | **Install on this server** (Syslogd rule and reload) | `ROLE_ADMIN` | the plugin |
+| **Send test message** | `ROLE_ADMIN` | the plugin |
+
+Installing a rule and sending a test message are recorded in `karaf.log` (who, what, when), in lines marked
+`audit` from the `syslog-insights-ex-plugin` bundle (logger name `syslog-insights-ex.audit`).
 
 For reference, this is how OpenNMS itself protects configuration changes (from the web application's security
 rules in Horizon 36 and Meridian 2026), and what we measured on a Horizon 36.0.6 server with test users holding

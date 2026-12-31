@@ -54,12 +54,19 @@
         <argument value="${opennmsHome}"/>
     </bean>
 
+    <!-- Step 5: one test syslog message to this server's own Syslogd (admins only, rate limited) -->
+    <bean id="syslogTestSender" class="org.opennms.plugins.sysloginsightsex.definition.SyslogTestSender">
+        <argument ref="repository"/>
+        <argument ref="ruleInstaller"/>
+    </bean>
+
     <bean id="restService" class="org.opennms.plugins.sysloginsightsex.rest.SyslogInsightsRestServiceImpl">
         <argument ref="reportService"/>
         <argument value="@project.version@"/>
         <argument ref="ruleInstaller"/>
         <argument ref="syslogdReloader"/>
         <argument ref="eventXmlChecker"/>
+        <argument ref="syslogTestSender"/>
     </bean>
     <service interface="org.opennms.plugins.sysloginsightsex.rest.SyslogInsightsRestService" ref="restService">
         <service-properties>

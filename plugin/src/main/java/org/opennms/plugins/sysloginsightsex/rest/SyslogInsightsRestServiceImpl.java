@@ -18,6 +18,7 @@ import org.opennms.plugins.sysloginsightsex.definition.EventXmlChecker;
 import org.opennms.plugins.sysloginsightsex.definition.MessageTokenizer;
 import org.opennms.plugins.sysloginsightsex.definition.RegexTester;
 import org.opennms.plugins.sysloginsightsex.definition.SyslogRuleInstaller;
+import org.opennms.plugins.sysloginsightsex.definition.SyslogTestSender;
 import org.opennms.plugins.sysloginsightsex.definition.SyslogdReloader;
 import org.opennms.plugins.sysloginsightsex.model.MessageSearch;
 import org.opennms.plugins.sysloginsightsex.model.Snapshot;
@@ -43,18 +44,76 @@ public class SyslogInsightsRestServiceImpl implements SyslogInsightsRestService 
     private final SyslogRuleInstaller installer;
     private final SyslogdReloader reloader;
     private final EventXmlChecker eventChecker;
+    private final SyslogTestSender testSender;
 
     public SyslogInsightsRestServiceImpl(ReportService service, String version) {
-        this(service, version, null, null, null);
+        this(service, version, null, null, null, null);
     }
 
     public SyslogInsightsRestServiceImpl(ReportService service, String version, SyslogRuleInstaller installer, SyslogdReloader reloader,
-                                         EventXmlChecker eventChecker) {
+                                         EventXmlChecker eventChecker, SyslogTestSender testSender) {
         this.service = Objects.requireNonNull(service);
         this.version = version;
         this.installer = installer;
         this.reloader = reloader;
         this.eventChecker = eventChecker;
+        this.testSender = testSender;
+    }
+
+    @Override
+    public Response previewSyslogTest(String uei, long eventId) {
+        if (testSender == null) {
+            return json(501, JsonWriter.error("unavailable", "Sending test messages is not available."));
+        }
+        try {
+            final JsonWriter w = new JsonWriter().beginObject();
+            preview(w.name("preview"), testSender.preview(trim(uei), eventId));
+            return json(200, w.endObject().toString());
+        } catch (SyslogTestSender.Refused e) {
+            return json(e.status(), JsonWriter.error(e.code(), e.getMessage()));
+        } catch (Exception e) {
+            return failure(e);
+        }
+    }
+
+    @Override
+    public Response sendSyslogTest(SecurityContext security, String uei, long eventId) {
+        if (testSender == null) {
+            return json(501, JsonWriter.error("unavailable", "Sending test messages is not available."));
+        }
+        if (!isAdmin(security)) {
+            return json(403, JsonWriter.error("forbidden", "Sending a test message requires the ROLE_ADMIN role."));
+        }
+        try {
+            final String user = security.getUserPrincipal() == null ? "?" : security.getUserPrincipal().getName();
+            final JsonWriter w = new JsonWriter().beginObject();
+            final SyslogTestSender.Result r = testSender.send(trim(uei), eventId, user);
+            preview(w.name("preview"), r.sent());
+            w.field("status", r.status()).field("exact", r.exact());
+            if (r.event() != null) {
+                final SyslogTestSender.TestEvent e = r.event();
+                w.name("event").beginObject()
+                        .field("id", e.eventId()).field("uei", e.uei()).field("logMessage", e.logMessage())
+                        .field("severity", e.severity()).field("nodeId", e.nodeId()).field("nodeLabel", e.nodeLabel())
+                        .field("alarmId", e.alarmId()).field("message", e.message()).field("process", e.process())
+                        .endObject();
+            }
+            return json(200, w.endObject().toString());
+        } catch (SyslogTestSender.Refused e) {
+            return json(e.status(), JsonWriter.error(e.code(), e.getMessage()));
+        } catch (Exception e) {
+            return failure(e);
+        }
+    }
+
+    private static void preview(JsonWriter w, SyslogTestSender.Preview p) {
+        final SyslogRuleInstaller.ExistingRule r = p.rule();
+        w.beginObject().field("line", p.line()).field("tag", p.tag()).field("eventId", p.eventId())
+                .field("message", p.message()).field("process", p.process())
+                .field("facility", p.facility()).field("severity", p.severity())
+                .name("rule").beginObject().field("file", r.file()).field("order", r.order())
+                .field("matchType", r.matchType()).field("expression", r.expression()).field("process", r.process())
+                .endObject().endObject();
     }
 
     @Override
@@ -218,7 +277,7 @@ public class SyslogInsightsRestServiceImpl implements SyslogInsightsRestService 
             final SyslogRuleInstaller.Outcome o = installer.install(new SyslogRuleInstaller.Rule(
                     trim(file), trim(uei), regex, process == null || process.isBlank() ? null : process, params == null ? List.of() : params), confirm);
             final SyslogdReloader.Result reload = reloader.reload(Duration.ofSeconds(20));
-            LOG.info("Syslog Insights Ex: {} installed syslog rule {} in {}; reload {}",
+            SyslogTestSender.AUDIT.info("{} installed Syslogd rule {} in {}; reload {}",
                     security.getUserPrincipal() == null ? "?" : security.getUserPrincipal().getName(), uei, o.file(), reload.status());
             return json(200, new JsonWriter().beginObject()
                     .field("file", o.file()).field("fileCreated", o.fileCreated())

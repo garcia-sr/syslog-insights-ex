@@ -66,6 +66,8 @@ export function exportUrl(format, params) {
 }
 
 export const nodeUrl = (nodeId) => `${contextPath}/element/node.jsp?node=${encodeURIComponent(nodeId)}`
+export const eventUrl = (eventId) => `${contextPath}/event/detail.jsp?id=${encodeURIComponent(eventId)}`
+export const alarmUrl = (alarmId) => `${contextPath}/alarm/detail.htm?id=${encodeURIComponent(alarmId)}`
 
 // --- definition builder ---------------------------------------------------------------------
 
@@ -103,6 +105,13 @@ export const getTokens = (message) => getJson('/definition/tokens', { message })
 export const testRegex = (fields) => getJson('/definition/test', fields)
 /** Checks an <event> definition on the server (eventconf.xsd and safety rules). @returns {{ ok: boolean, problems: string[] }} */
 export const checkEventXml = (xml, uei) => send(`${base}/definition/event/check`, { method: 'POST', body: form({ xml, uei }), type: FORM })
+/**
+ * Step 5. send=false: what a test would send (any user). send=true (admins): sends it to this server's Syslogd and
+ * waits for the event. The server builds the message from the stored example event; no message text is sent from here.
+ */
+export const testSyslogRule = (uei, eventId, sendIt) => (sendIt
+  ? send(`${base}/definition/syslog/test`, { method: 'POST', body: form({ uei, eventId }), type: FORM })
+  : getJson('/definition/syslog/test', { uei, eventId }))
 export const installSyslogRule = (fields) => send(`${base}/definition/syslog`, { method: 'POST', body: form(fields), type: FORM })
 
 // OpenNMS' own Event Configuration API (Horizon 36+, Meridian 2026+). It checks the user's permissions itself.

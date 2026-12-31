@@ -38,8 +38,9 @@ OpenNMS administrator role, exactly like every other configuration screen in Ope
 | Open the builder, pick parts, see the regex and XML, **Test against stored messages**, **Copy**, **Download** | Any user who can see the report (`ROLE_USER`) |
 | **Add to Event Configuration** | `ROLE_ADMIN` (enforced by OpenNMS itself) |
 | **Install on this server** (Syslogd rule) | `ROLE_ADMIN` (enforced by the plugin) |
+| **Send test message** (step 5) | `ROLE_ADMIN` (enforced by the plugin) |
 
-Users without the admin role see those two buttons greyed out, and can download the files and hand them to an
+Users without the admin role see those buttons greyed out, and can download the files and hand them to an
 administrator instead. The [README](../README.md#permissions-who-can-change-definitions) has the full list of
 OpenNMS roles and what each one may change.
 
@@ -330,6 +331,31 @@ uses the first rule that matches: if a message matches both, the rule listed fir
 exactly the same as one already installed (same expression, process and parameters) is refused, since it would
 change nothing.
 
+### Step 5: send a test message
+
+![A test message sent and its event received](images/guide/7a-test.png)
+
+Step 5 shows the message the test will send: the row's example message, with its original facility, severity
+(the `<133>` at the start) and process, and a host name tag such as `sx-test-29975179` instead of the device name.
+The line under the heading confirms which installed rule it matches. Click **Send test message**. The plugin
+sends that one message to Syslogd on the OpenNMS server and watches for the event, usually for about a second:
+
+- **Test event received**: the event, with the new UEI, the severity and the log message from your definition, and
+  the alarm it raised or updated, each linked. This is exactly what a real message from the device will do.
+- **Test event received with a different UEI**: another rule that Syslogd checks first also matches the message, or
+  Syslogd has not loaded the rule yet.
+- **No test event received within 10 seconds**: Syslogd may not be running on the OpenNMS server itself (it can be
+  disabled, or syslog may only be received by Minions), or event processing is delayed.
+
+A few things to know:
+
+- The test event comes from the OpenNMS server, not from the firewall, so it is not attached to a node. Everything
+  else (UEI, parameters, log message, severity, alarm) is the same as for a real message.
+- If the definition raises an alarm, the test raises (or adds to) a real alarm. Clear it in the alarm list when you
+  are done.
+- For safety, the message cannot be edited: it is always the stored example, it is only sent if the installed rule
+  matches it, it never leaves the OpenNMS server, and only one test can be sent every 10 seconds.
+
 ### The result
 
 The next matching message arrives as its own event:
@@ -450,6 +476,14 @@ the word before the value (`port 22` → `port`).
 | **Install on this server** | Adds the rule, makes Syslogd load the file, backs up what changed and reloads Syslogd. Asks first if Syslogd already has a rule for the UEI. Admins only. |
 | **Copy** (Advanced) / **Download** | The rule, or a complete rule file, for review or to install by hand (the steps are shown under the buttons). |
 
+### 5. Test
+
+| Control | What it does |
+|---|---|
+| **Message to send** | The exact syslog line the test sends, and the installed rule it matches. |
+| **Send test message** | Sends that line once to Syslogd on the OpenNMS server and shows the event and alarm it created. Admins only; at most one test every 10 seconds. |
+| **Check again** | Reads the installed rule again, for example after installing or changing it. |
+
 ## How the regular expression is built
 
 Syslogd checks every incoming message against every rule, so a careless pattern can slow the whole system. The
@@ -483,6 +517,7 @@ take you away. Once both the event is added and the rule installed, you can leav
 | Button | Changes |
 |---|---|
 | **Add to Event Configuration** | One more event definition in the chosen event source (and the source itself, if you chose a new one), stored in the OpenNMS database, after it passed the XML check. Nothing existing is changed or deleted. |
+| **Send test message** | No configuration changes. One event (and, if the definition has alarm data, a new or updated alarm), exactly like one real message would. |
 | **Install on this server** | One more rule at the end of `etc/syslog/<file>.syslog.xml` (the file is created the first time; existing rules are not changed), one `<import-file>` line in `etc/syslogd-configuration.xml` (only the first time), and a Syslogd reload. Before each change, the old files are copied to `etc/syslog-insights-ex-backups/<date-time>/`. |
 
 To undo:
@@ -492,6 +527,7 @@ To undo:
 - **Syslogd rule:** remove the `<ueiMatch>` from `etc/syslog/<file>.syslog.xml` (or copy a backup back), or remove
   the `<import-file>` line to drop the whole file, then reload Syslogd:
   `/opt/opennms/bin/send-event.pl -p 'daemonName Syslogd' uei.opennms.org/internal/reloadDaemonConfig`
+- **Test message:** clear the test alarm in the alarm list. The test event ages out like any other event.
 
 The plugin only ever edits rule files it created (they start with a "Managed by Syslog Insights Ex" comment).
 Keep that comment if you edit such a file by hand.

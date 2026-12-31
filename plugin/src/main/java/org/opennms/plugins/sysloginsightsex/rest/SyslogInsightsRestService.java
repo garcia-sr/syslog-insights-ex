@@ -137,6 +137,26 @@ public interface SyslogInsightsRestService {
                                @FormParam("confirm") @DefaultValue("false") boolean confirm);
 
     /**
+     * Step 5: what a test syslog message for an installed rule would be (any user). Sends nothing.
+     */
+    @GET
+    @Path("/definition/syslog/test")
+    @Produces(MediaType.APPLICATION_JSON)
+    Response previewSyslogTest(@QueryParam("uei") String uei, @QueryParam("eventId") long eventId);
+
+    /**
+     * Step 5 (admins only): sends that one message to this server's own Syslogd and waits up to 10 seconds for the
+     * event. The message is a copy of the stored example event, never text from the request.
+     */
+    @POST
+    @Path("/definition/syslog/test")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    @Produces(MediaType.APPLICATION_JSON)
+    Response sendSyslogTest(@Context SecurityContext security,
+                            @FormParam("uei") String uei,
+                            @FormParam("eventId") long eventId);
+
+    /**
      * Checks one {@code <event>} definition before it is added to the Event Configuration: safe parsing, the running
      * OpenNMS's eventconf.xsd, required elements, the expected UEI, and no command-running elements or active HTML.
      * Changes nothing. Returns {@code {"ok": bool, "problems": [..]}}.

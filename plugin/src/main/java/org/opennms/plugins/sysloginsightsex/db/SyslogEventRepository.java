@@ -17,6 +17,9 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
+import org.opennms.plugins.sysloginsightsex.definition.SyslogTestSender;
+import org.opennms.plugins.sysloginsightsex.definition.SyslogTestSender.StoredSyslog;
+import org.opennms.plugins.sysloginsightsex.definition.SyslogTestSender.TestEvent;
 import org.opennms.plugins.sysloginsightsex.model.Report;
 import org.opennms.plugins.sysloginsightsex.model.Snapshot;
 import org.opennms.plugins.sysloginsightsex.model.SyslogUeis;
@@ -41,7 +44,7 @@ import org.slf4j.LoggerFactory;
  *       row cap after which reading stops and the report is marked partial.</li>
  * </ul>
  */
-public class SyslogEventRepository {
+public class SyslogEventRepository implements SyslogTestSender.Events {
     private static final Logger LOG = LoggerFactory.getLogger(SyslogEventRepository.class);
 
     private static final int FETCH_SIZE = 2000;
@@ -224,6 +227,73 @@ public class SyslogEventRepository {
             ps.setQueryTimeout(10);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? Optional.of(new ReloadAnswer(rs.getString(1), rs.getString(2))) : Optional.empty();
+            }
+        }
+    }
+
+    /** One Syslogd event by id (primary-key lookups only); empty when it does not exist or did not come from Syslogd. */
+    @Override
+    public Optional<StoredSyslog> storedSyslog(long eventId) throws SQLException {
+        final String sql = "SELECT e.eventuei,"
+                + " (SELECT p.value FROM event_parameters p WHERE p.eventid = e.eventid AND p.name = 'syslogmessage'),"
+                + " (SELECT p.value FROM event_parameters p WHERE p.eventid = e.eventid AND p.name = 'process'),"
+                + " (SELECT p.value FROM event_parameters p WHERE p.eventid = e.eventid AND p.name = 'service'),"
+                + " (SELECT p.value FROM event_parameters p WHERE p.eventid = e.eventid AND p.name = 'severity')"
+                + " FROM events e WHERE e.eventid = ? AND e.eventsource = 'syslogd'";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, eventId);
+            ps.setQueryTimeout(10);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next()
+                        ? Optional.of(new StoredSyslog(eventId, rs.getString(1), rs.getString(2), blankToNull(rs.getString(3)),
+                                blankToNull(rs.getString(4)), blankToNull(rs.getString(5))))
+                        : Optional.empty();
+            }
+        }
+    }
+
+    /** The newest event id (primary-key lookup), so a later search only looks at events created after it. */
+    @Override
+    public long maxEventId() throws SQLException {
+        try (Connection conn = dataSource.getConnection();
+             Statement st = conn.createStatement()) {
+            st.setQueryTimeout(10);
+            try (ResultSet rs = st.executeQuery("SELECT max(eventid) FROM events")) {
+                return rs.next() ? rs.getLong(1) : 0L;
+            }
+        }
+    }
+
+    /**
+     * The Syslogd event with the given {@code hostname} parameter among events newer than {@code afterEventId}:
+     * a primary-key range scan over the few events created since, never the whole table.
+     */
+    @Override
+    public Optional<TestEvent> testEvent(String hostTag, long afterEventId) throws SQLException {
+        final String sql = "SELECT e.eventid, e.eventuei, e.eventlogmsg, e.eventseverity, e.nodeid, n.nodelabel, e.alarmid,"
+                + " (SELECT p.value FROM event_parameters p WHERE p.eventid = e.eventid AND p.name = 'syslogmessage'),"
+                + " (SELECT p.value FROM event_parameters p WHERE p.eventid = e.eventid AND p.name = 'process')"
+                + " FROM events e"
+                + " JOIN event_parameters h ON h.eventid = e.eventid AND h.name = 'hostname' AND h.value = ?"
+                + " LEFT JOIN node n ON n.nodeid = e.nodeid"
+                + " WHERE e.eventid > ? AND e.eventsource = 'syslogd'"
+                + " ORDER BY e.eventid DESC LIMIT 1";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, hostTag);
+            ps.setLong(2, afterEventId);
+            ps.setQueryTimeout(10);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return Optional.empty();
+                }
+                final int node = rs.getInt(5);
+                final Integer nodeId = rs.wasNull() ? null : node;
+                final int alarm = rs.getInt(7);
+                final Integer alarmId = rs.wasNull() ? null : alarm;
+                return Optional.of(new TestEvent(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4), nodeId,
+                        rs.getString(6), alarmId, rs.getString(8), blankToNull(rs.getString(9))));
             }
         }
     }

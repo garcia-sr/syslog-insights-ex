@@ -21,7 +21,7 @@
     <div v-if="loading" class="sx-loading"><div class="sx-spinner" aria-hidden="true"></div><span>Reading the message…</span></div>
 
     <template v-else-if="parts.length">
-      <nav v-if="guided" class="sx-stepper" aria-label="Steps">
+      <nav v-if="guided" class="sx-stepper" aria-label="Steps" :style="{ '--steps': STEPS.length }">
         <div class="steps">
         <div class="track" aria-hidden="true"><div class="fill" :style="{ width: `${((step - 1) / (STEPS.length - 1)) * 100}%` }"></div></div>
         <ol>
@@ -581,6 +581,73 @@
         </ConfirmDialog>
       </section>
 
+      <!-- 5. test -->
+      <section v-show="!guided || step === 5" class="sx-card sx-step sx-test-send">
+        <h2><span class="n">5</span>Test</h2>
+        <p class="hint">
+          Sends one copy of the example message to Syslogd on this server. It goes through the same steps as a message
+          from the device: the Syslogd rule assigns the UEI, the event definition sets the label and severity, and an
+          alarm is raised if the definition has one. The message is sent from the OpenNMS server itself, not from the
+          original device, with the host name tag shown below.
+        </p>
+        <div v-if="sendPreviewLoading" class="sx-loading small"><div class="sx-spinner" aria-hidden="true"></div><span>Checking the installed rule…</span></div>
+        <p v-else-if="sendPreviewError" class="hint small warn">{{ sendPreviewError }}</p>
+        <template v-else-if="sendPreview">
+          <p class="small muted">
+            Message to send. It matches the rule in <code>etc/{{ sendPreview.rule.file }}</code> (position
+            {{ sendPreview.rule.order }} in Syslogd's rule order). A new tag is generated for each test.
+          </p>
+          <pre class="mono sx-pre">{{ sendPreview.line }}</pre>
+        </template>
+        <div class="row actions">
+          <button
+            class="sx-btn primary"
+            type="button"
+            :disabled="!sendPreview || sendBusy || sendCooldown > 0 || !info?.admin"
+            :title="info?.admin ? '' : 'Requires the ROLE_ADMIN role'"
+            @click="sendTest"
+          >
+            {{ sendBusy ? 'Sending and waiting for the event…' : sendCooldown > 0 ? `Send test message (${sendCooldown} s)` : 'Send test message' }}
+          </button>
+          <button class="sx-btn" type="button" :disabled="sendPreviewLoading || sendBusy" @click="loadSendPreview">Check again</button>
+        </div>
+        <p v-if="info && !info.admin" class="hint small">Sending a test message requires the ROLE_ADMIN role.</p>
+        <div v-if="sendError" class="sx-banner error" role="alert"><div><strong>Failed to send the test message</strong>{{ sendError }}</div></div>
+        <div v-if="sendResult?.status === 'received'" class="sx-banner ok" role="status">
+          <div>
+            <strong>Test event received</strong>
+            Event <a :href="eventUrl(sendResult.event.id)" target="_blank" rel="noopener">{{ sendResult.event.id }}</a>
+            with UEI <code>{{ sendResult.event.uei }}</code>, severity {{ ONMS_SEVERITY_NAMES[sendResult.event.severity] || sendResult.event.severity }},
+            <template v-if="sendResult.event.nodeId">node <a :href="nodeUrl(sendResult.event.nodeId)" target="_blank" rel="noopener">{{ sendResult.event.nodeLabel }}</a>.</template>
+            <template v-else>no node (sent from the OpenNMS server).</template>
+            <br />Log message: {{ sendResult.event.logMessage }}
+            <br />
+            <template v-if="sendResult.event.alarmId">
+              Alarm <a :href="alarmUrl(sendResult.event.alarmId)" target="_blank" rel="noopener">{{ sendResult.event.alarmId }}</a> raised or updated.
+              Clear it in the alarm list when it is no longer needed.
+            </template>
+            <template v-else>No alarm was raised (the event definition has no alarm data).</template>
+            <br /><span v-if="!sendResult.exact" class="warn">Syslogd read the process or message text differently from the original message.</span>
+          </div>
+        </div>
+        <div v-else-if="sendResult?.status === 'other-uei'" class="sx-banner caution" role="status">
+          <div>
+            <strong>Test event received with a different UEI</strong>
+            Event <a :href="eventUrl(sendResult.event.id)" target="_blank" rel="noopener">{{ sendResult.event.id }}</a> has the UEI
+            <code>{{ sendResult.event.uei }}</code> instead of <code>{{ uei }}</code>. Another Syslogd rule that is checked
+            first also matches this message, or Syslogd has not loaded the rule yet (install it again to reload Syslogd).
+          </div>
+        </div>
+        <div v-else-if="sendResult?.status === 'not-received'" class="sx-banner caution" role="status">
+          <div>
+            <strong>No test event received within 10 seconds</strong>
+            The message was sent to Syslogd on this server, but no event with the tag <code>{{ sendResult.preview.tag }}</code>
+            was stored. Syslogd may not be running on this server (it can be disabled, or syslog may be received by Minions
+            only), the message may be discarded by a rule, or event processing may be delayed: check the event list later.
+          </div>
+        </div>
+      </section>
+
       <ConfirmDialog
         :open="!!leaving"
         title="Leave Definition Builder"
@@ -638,7 +705,7 @@ import CopyButton from './CopyButton.vue'
 import SelectMenu from './SelectMenu.vue'
 import SuggestInput from './SuggestInput.vue'
 import {
-  alarmDataOf, eventConfigUrl, findEventDefinitions, getDefinitionInfo, getTokens, installSyslogRule, listEventSources,
+  alarmDataOf, alarmUrl, eventConfigUrl, eventUrl, nodeUrl, testSyslogRule, findEventDefinitions, getDefinitionInfo, getTokens, installSyslogRule, listEventSources,
   checkEventXml, saveEventDefinition, searchEventDefinitions, testRegex
 } from '../api'
 import { fmtNumber, ONMS_SEVERITY } from '../format'
@@ -699,7 +766,7 @@ watch(() => removed.value && removed.value.part.mode, (m) => { if (m && m !== 'l
 watch(selected, (i) => { if (removed.value && parts.value[i] !== removed.value.part) removed.value = null })
 
 // ---- layout: Basic (one step at a time, in order) or Advanced (all steps on one page); remembered per browser
-const STEPS = ['Pick the parts', 'Check and test', 'Event definition', 'Syslogd rule']
+const STEPS = ['Pick the parts', 'Check and test', 'Event definition', 'Syslogd rule', 'Test']
 const VIEW_KEY = 'syslogInsightsEx.builderView'
 const readView = () => { try { return localStorage.getItem(VIEW_KEY) } catch (e) { return null } }
 const guided = ref(!['advanced', 'all'].includes(readView()))
@@ -1107,6 +1174,66 @@ async function saveRule(confirm = false) {
   }
 }
 
+// ---- step 5: test message
+const ONMS_SEVERITY_NAMES = { 1: 'Indeterminate', 2: 'Cleared', 3: 'Normal', 4: 'Warning', 5: 'Minor', 6: 'Major', 7: 'Critical' }
+const sendPreview = ref(null)
+const sendPreviewError = ref(null)
+const sendPreviewLoading = ref(false)
+const sendBusy = ref(false)
+const sendError = ref(null)
+const sendResult = ref(null)
+const sendCooldown = ref(0)
+let cooldownTimer = null
+
+async function loadSendPreview() {
+  const eventId = props.group.example?.eventId
+  sendPreviewError.value = null
+  if (!eventId) {
+    sendPreview.value = null
+    sendPreviewError.value = 'This message has no stored example event, so a test message cannot be built.'
+    return
+  }
+  sendPreviewLoading.value = true
+  try {
+    sendPreview.value = (await testSyslogRule(uei.value, eventId, false)).preview
+  } catch (e) {
+    sendPreview.value = null
+    sendPreviewError.value = e.message
+  } finally {
+    sendPreviewLoading.value = false
+  }
+}
+
+async function sendTest() {
+  sendBusy.value = true
+  sendError.value = null
+  sendResult.value = null
+  try {
+    const r = await testSyslogRule(uei.value, props.group.example?.eventId, true)
+    sendResult.value = r
+    sendPreview.value = r.preview
+    startCooldown(10)
+  } catch (e) {
+    sendError.value = e.message
+    if (e.status === 429) startCooldown(Number((e.message.match(/in (\d+) seconds/) || [])[1]) || 10)
+  } finally {
+    sendBusy.value = false
+  }
+}
+
+function startCooldown(seconds) {
+  clearInterval(cooldownTimer)
+  sendCooldown.value = seconds
+  cooldownTimer = setInterval(() => {
+    sendCooldown.value -= 1
+    if (sendCooldown.value <= 0) clearInterval(cooldownTimer)
+  }, 1000)
+}
+
+// Check the installed rule when step 5 opens (Basic), when the page opens in Advanced, and after installing a rule.
+watch(() => [guided.value, step.value], ([g, s]) => { if ((g && s === 5) || (!g && loaded.value && !sendPreview.value)) loadSendPreview() })
+watch(ruleResult, (r) => { if (r) loadSendPreview() })
+
 function confirmExistingRules() {
   existingRules.value = []
   saveRule(true)
@@ -1161,6 +1288,7 @@ onMounted(async () => {
     baseline.value = snapshot.value
     loaded.value = true
     attach()
+    if (!guided.value) loadSendPreview()
   } catch (e) {
     loadError.value = e.message
     loading.value = false
@@ -1253,6 +1381,7 @@ onUnmounted(() => {
   detach()
   clearTimeout(problemTimer)
   clearTimeout(xmlCheckTimer)
+  clearInterval(cooldownTimer)
 })
 
 defineExpose({ download })

@@ -22,8 +22,6 @@ import java.util.regex.Pattern;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Writes Syslogd rules ({@code <ueiMatch>}) into a rule file under {@code etc/syslog/}, makes sure
@@ -41,7 +39,6 @@ import org.slf4j.LoggerFactory;
  * </ul>
  */
 public class SyslogRuleInstaller {
-    private static final Logger LOG = LoggerFactory.getLogger(SyslogRuleInstaller.class);
 
     public static final String MARKER = "Managed by Syslog Insights Ex";
     public static final Pattern FILE_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,63}");
@@ -64,9 +61,11 @@ public class SyslogRuleInstaller {
      * @param managed   whether the file is one this plugin manages
      * @param identical same expression, process and parameters as the rule being installed
      * @param before    checked before the rule being installed would be (so it wins for messages both match)
+     * @param hostConditions the rule only applies to certain senders ({@code hostname-match} / {@code hostaddr-match})
      */
     public record ExistingRule(String file, int order, String matchType, String expression, String process,
-                               List<String> params, boolean managed, boolean identical, boolean before) {
+                               List<String> params, boolean managed, boolean identical, boolean before,
+                               boolean hostConditions) {
     }
 
     /** Refused because Syslogd already has a rule for this UEI and the user has not confirmed adding another. */
@@ -209,7 +208,7 @@ public class SyslogRuleInstaller {
         if (importAdded) {
             writeAtomically(mainFile, main);
         }
-        LOG.info("Syslog Insights Ex: added rule for {} in {} ({} existing rule(s) for this UEI; backup in {})",
+        SyslogTestSender.AUDIT.info("added Syslogd rule for {} in {} ({} existing rule(s) for this UEI; backup in {})",
                 rule.uei(), ruleFile, existing.size(), backup);
         return new Outcome(importPath, !exists, importAdded, etc.relativize(backup).toString());
     }
@@ -267,8 +266,9 @@ public class SyslogRuleInstaller {
                 }
                 final boolean identical = "regex".equals(type) && expression.equals(rule.regex())
                         && Objects.equals(blankToNull(proc), blankToNull(rule.process())) && params.equals(wanted);
+                final boolean hostConditions = first(e, "hostname-match") != null || first(e, "hostaddr-match") != null;
                 out.add(new ExistingRule(files.get(f), order, type, expression, blankToNull(proc), params, managed,
-                        identical, f <= targetIndex));
+                        identical, f <= targetIndex, hostConditions));
             }
         }
         return out;
