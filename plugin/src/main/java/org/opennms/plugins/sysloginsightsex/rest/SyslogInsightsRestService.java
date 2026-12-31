@@ -113,4 +113,15 @@ public interface SyslogInsightsRestService {
                                @FormParam("regex") String regex,
                                @FormParam("process") String process,
                                @FormParam("param") List<String> params);
+
+    /**
+     * Checks one {@code <event>} definition before it is added to the Event Configuration: safe parsing, the running
+     * OpenNMS's eventconf.xsd, required elements, the expected UEI, and no command-running elements or active HTML.
+     * Changes nothing. Returns {@code {"ok": bool, "problems": [..]}}.
+     */
+    @POST
+    @Path("/definition/event/check")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    @Produces(MediaType.APPLICATION_JSON)
+    Response checkEventXml(@FormParam("xml") String xml, @FormParam("uei") String uei);
 }

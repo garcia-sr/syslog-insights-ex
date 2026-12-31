@@ -49,11 +49,17 @@
         <argument ref="repository"/>
     </bean>
 
+    <!-- Checks event XML against ${opennmsHome}/share/xsds/eventconf.xsd before the builder adds it. -->
+    <bean id="eventXmlChecker" class="org.opennms.plugins.sysloginsightsex.definition.EventXmlChecker">
+        <argument value="${opennmsHome}"/>
+    </bean>
+
     <bean id="restService" class="org.opennms.plugins.sysloginsightsex.rest.SyslogInsightsRestServiceImpl">
         <argument ref="reportService"/>
         <argument value="@project.version@"/>
         <argument ref="ruleInstaller"/>
         <argument ref="syslogdReloader"/>
+        <argument ref="eventXmlChecker"/>
     </bean>
     <service interface="org.opennms.plugins.sysloginsightsex.rest.SyslogInsightsRestService" ref="restService">
         <service-properties>

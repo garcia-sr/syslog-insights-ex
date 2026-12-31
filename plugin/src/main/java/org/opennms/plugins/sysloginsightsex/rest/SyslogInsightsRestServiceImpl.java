@@ -14,6 +14,7 @@ import javax.ws.rs.core.SecurityContext;
 
 import org.opennms.plugins.sysloginsightsex.ReportService;
 import org.opennms.plugins.sysloginsightsex.db.SyslogEventRepository;
+import org.opennms.plugins.sysloginsightsex.definition.EventXmlChecker;
 import org.opennms.plugins.sysloginsightsex.definition.MessageTokenizer;
 import org.opennms.plugins.sysloginsightsex.definition.RegexTester;
 import org.opennms.plugins.sysloginsightsex.definition.SyslogRuleInstaller;
@@ -40,16 +41,30 @@ public class SyslogInsightsRestServiceImpl implements SyslogInsightsRestService 
     private final String version;
     private final SyslogRuleInstaller installer;
     private final SyslogdReloader reloader;
+    private final EventXmlChecker eventChecker;
 
     public SyslogInsightsRestServiceImpl(ReportService service, String version) {
-        this(service, version, null, null);
+        this(service, version, null, null, null);
     }
 
-    public SyslogInsightsRestServiceImpl(ReportService service, String version, SyslogRuleInstaller installer, SyslogdReloader reloader) {
+    public SyslogInsightsRestServiceImpl(ReportService service, String version, SyslogRuleInstaller installer, SyslogdReloader reloader,
+                                         EventXmlChecker eventChecker) {
         this.service = Objects.requireNonNull(service);
         this.version = version;
         this.installer = installer;
         this.reloader = reloader;
+        this.eventChecker = eventChecker;
+    }
+
+    @Override
+    public Response checkEventXml(String xml, String uei) {
+        if (eventChecker == null) {
+            return json(501, JsonWriter.error("unavailable", "Checking event XML is not available in this deployment."));
+        }
+        final List<String> problems = eventChecker.check(xml, trim(uei));
+        final JsonWriter w = new JsonWriter().beginObject().field("ok", problems.isEmpty()).name("problems").beginArray();
+        for (String p : problems) w.value(p);
+        return json(200, w.endArray().endObject().toString());
     }
 
     @Override

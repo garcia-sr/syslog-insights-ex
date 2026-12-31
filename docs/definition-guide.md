@@ -264,6 +264,38 @@ accident. Editing or deleting definitions is always done on the Event Configurat
 
 ![Saved](images/guide/5-event-saved.png)
 
+#### Editing the event XML (Advanced)
+
+In the Advanced layout, **Event XML** is an editable box, for anything the fields don't offer (for example an
+`<operinstruct>` with instructions for the operator). As soon as you type in it, the XML decides: the other fields
+are hidden, and a note at the top of the step offers **Discard XML changes and use the fields** to go back. The UEI
+field stays, because the Syslogd rule in step 4 uses it, and the `<uei>` in the XML must match it. The Basic layout
+shows the XML read-only and has no **Copy** button (**Download** is still there).
+
+Every definition is checked on the server before it can be added, whether it came from the fields or from your
+own edits; **Add to Event Configuration** and **Download** stay disabled until the check passes, and the problems
+are listed in red under the XML:
+
+![Edited XML refused: autoaction is not allowed](images/guide/5d-xml-refused.png)
+
+The check:
+
+- validates the XML against the event schema of the OpenNMS it runs on (`share/xsds/eventconf.xsd`), so unknown
+  elements, misspelled attributes and broken XML are caught before OpenNMS sees them;
+- requires exactly one `<uei>`, `<event-label>`, `<descr>`, `<logmsg>` and `<severity>`, a real severity name, and
+  alarm types 1 to 3 (the schema alone allows more);
+- refuses `<autoaction>`, `<operaction>`, `<script>`, `<tticket>` and `<forward>`, because they make OpenNMS run a
+  command or script or send the event elsewhere. If you really need one, add it on the Event Configuration page,
+  where it is a deliberate admin change;
+- refuses HTML that could run in a browser anywhere in the definition (`<script>`, `<iframe>`, `onerror=` and
+  other event handlers, `javascript:` links, also when hidden behind character codes), because descriptions are
+  shown as HTML in the web UI. Ordinary formatting such as `<p>`, `<b>` and links to web pages is fine;
+- refuses DOCTYPE declarations and entities (no reading files from the server through the XML), and anything over
+  64 KB.
+
+The check changes nothing; it only answers yes or no with the reasons. It is a safety net for this page, not a
+lock: admins can still change anything on OpenNMS' own Event Configuration page, as before.
+
 In the Basic layout, clicking **Next** without having added the event definition shows a question first:
 
 ![Continue without adding the event definition?](images/guide/5c-skip-event.png)
@@ -391,11 +423,11 @@ the word before the value (`port 22` → `port`).
 | **Clear key** (resolution only) | Must equal the reduction key of the problem alarm it clears. Filled in from the problem event; **Fill in from the problem event** restores it after you edited it. If the key uses a `%parm[name]%` that this definition doesn't capture, an orange warning says so: the keys could never be equal. |
 | **?** (next to the clear key) | Shows a worked example: an interface-down problem and its interface-up resolution, and why the parameter names must match in both. |
 | **Auto-clean** | Keeps only the latest event on the alarm. |
-| **Event XML** | The definition as XML, for review. |
+| **Event XML** | The definition as XML. Read-only in Basic. In Advanced it is editable; once you type in it, the other fields are hidden and **Discard XML changes and use the fields** goes back. Checked on the server (schema and safety rules) before it can be added or downloaded; problems are listed in red. |
 | **Event source** | The source (group of definitions) to add it to: a list of the existing sources (yours first, then OpenNMS' own) and **New source…**, which shows a box for the new name. The list shows about eight entries and scrolls; type in its filter box to narrow it down. Adding to a source that ships with OpenNMS works, with a reminder that your own source is tidier. |
 | **Add to Event Configuration** | Adds the definition through OpenNMS' Event Configuration API. Admins only. Only ever adds: nothing existing is changed or deleted, and duplicates are not checked. Basic asks for confirmation first; Advanced shows a note under the button. |
 | **Open / Check in Event Configuration ↗** | Opens the source's page in OpenNMS' Event Configuration in a new tab, so the builder keeps your work. |
-| **Copy** / **Download** | The XML, to review or to upload elsewhere (the download is a complete events file that the Event Configuration page can upload). |
+| **Copy** (Advanced only) / **Download** | The XML, to review or to upload elsewhere (the download is a complete events file that the Event Configuration page can upload). |
 
 ### 4. Syslogd rule
 
@@ -438,7 +470,7 @@ take you away. Once both the event is added and the rule installed, you can leav
 
 | Button | Changes |
 |---|---|
-| **Add to Event Configuration** | One more event definition in the chosen event source (and the source itself, if you chose a new one), stored in the OpenNMS database. Nothing existing is changed or deleted. |
+| **Add to Event Configuration** | One more event definition in the chosen event source (and the source itself, if you chose a new one), stored in the OpenNMS database, after it passed the XML check. Nothing existing is changed or deleted. |
 | **Install on this server** | `etc/syslog/<file>.syslog.xml` (created or updated), one `<import-file>` line in `etc/syslogd-configuration.xml` (only the first time), and a Syslogd reload. Before each change, the old files are copied to `etc/syslog-insights-ex-backups/<date-time>/`. |
 
 To undo:

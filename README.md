@@ -170,7 +170,10 @@ see the **[definition guide](docs/definition-guide.md)**.
    through OpenNMS' own Event Configuration API, so OpenNMS checks the user's permissions and uses the definition
    right away. It **only ever adds**: nothing already in the Event Configuration is changed or deleted, and
    duplicates are not checked (OpenNMS allows the same UEI in several sources). Review, edit or remove
-   definitions on OpenNMS' **Event Configuration** page, which the builder opens in a new tab.
+   definitions on OpenNMS' **Event Configuration** page, which the builder opens in a new tab. In the Advanced
+   layout the event XML is editable for anything the fields don't cover. Every definition is checked on the server
+   first: against the event schema (`eventconf.xsd`) of the running OpenNMS, and for safety (no elements that run
+   commands or forward events, such as `<autoaction>` or `<script>`, and no HTML that could run in a browser).
 4. **Syslogd rule.** **Install on this server** (OpenNMS admins only) writes the `<ueiMatch>` into
    `etc/syslog/<file>.syslog.xml`, adds the `<import-file>` to `syslogd-configuration.xml` if needed, and reloads
    Syslogd, which confirms in about a second. The plugin only ever changes rule files it created itself (they

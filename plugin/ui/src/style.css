@@ -644,3 +644,16 @@
 /* step 3 passed without adding the event definition */
 .sx-stepper li.skipped .dot { border-color: var(--sx-sev-major); color: var(--sx-sev-major); font-weight: 800; }
 .sx-stepper li.skipped .label { color: color-mix(in srgb, var(--sx-sev-major) 80%, var(--sx-text)); }
+
+/* editable event XML (Advanced) */
+.sx-xml-edit {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 0.5rem; padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem; line-height: 1.5; resize: vertical; tab-size: 3; white-space: pre; overflow-x: auto;
+  color: var(--sx-text); background: var(--sx-surface); border: 1px solid var(--sx-border); border-radius: 4px;
+}
+.sx-xml-edit:focus-visible { outline: 2px solid var(--sx-primary); outline-offset: 1px; }
+.sx-xml .sx-note { margin-top: 0.5rem; }
+.sx-xml-banner { justify-content: space-between; align-items: center; margin: 0 0 0.75rem; }
+.sx-xml-banner .sx-btn { flex: none; }
+.sx-banner .sx-problems { margin: 0.25rem 0 0; }
+.sx-banner.error { flex-direction: column; gap: 0.25rem; }

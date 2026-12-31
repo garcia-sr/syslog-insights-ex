@@ -171,7 +171,12 @@ export function eventXml(ev) {
 }
 
 export function eventFileXml(ev) {
-  const body = eventXml(ev).replace(' xmlns="http://xmlns.opennms.org/xsd/eventconf"', '').split('\n').map((l) => '   ' + l).join('\n')
+  return eventFileFromXml(eventXml(ev))
+}
+
+/** Wraps one <event xmlns="…eventconf"> definition into a complete events file. */
+export function eventFileFromXml(xml) {
+  const body = xml.trim().replace(/^<event\s+xmlns="http:\/\/xmlns\.opennms\.org\/xsd\/eventconf"/, '<event').split('\n').map((l) => '   ' + l).join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>\n<events xmlns="http://xmlns.opennms.org/xsd/eventconf">\n${body}\n</events>\n`
 }
 

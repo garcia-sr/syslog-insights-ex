@@ -85,6 +85,8 @@ const FORM = 'application/x-www-form-urlencoded'
 export const getDefinitionInfo = () => getJson('/definition/info')
 export const getTokens = (message) => getJson('/definition/tokens', { message })
 export const testRegex = (fields) => getJson('/definition/test', fields)
+/** Checks an <event> definition on the server (eventconf.xsd and safety rules). @returns {{ ok: boolean, problems: string[] }} */
+export const checkEventXml = (xml, uei) => send(`${base}/definition/event/check`, { method: 'POST', body: form({ xml, uei }), type: FORM })
 export const installSyslogRule = (fields) => send(`${base}/definition/syslog`, { method: 'POST', body: form(fields), type: FORM })
 
 // OpenNMS' own Event Configuration API (Horizon 36+, Meridian 2026+). It checks the user's permissions itself.
@@ -103,9 +105,13 @@ export async function findEventDefinitions(uei) {
  * Append-only on purpose: this never updates, replaces or deletes an existing definition or source (no PUT,
  * no DELETE, no whole-source upload). If the source already has the same UEI, a second copy is added; editing
  * and deleting are left to the user, in OpenNMS' own Event Configuration page.
+ * The XML is checked on the server first (eventconf.xsd, no command-running elements, no active HTML); nothing is
+ * created or added when the check finds a problem.
  * @returns {{ sourceId: number, sourceName: string, sourceCreated: boolean }}
  */
-export async function saveEventDefinition(sourceName, eventXml) {
+export async function saveEventDefinition(sourceName, eventXml, uei) {
+  const check = await checkEventXml(eventXml, uei)
+  if (!check.ok) throw new Error(`The event XML did not pass the check: ${check.problems.join(' ')}`)
   const sources = await listEventSources()
   let source = sources.find((s) => s.name === sourceName)
   let sourceCreated = false

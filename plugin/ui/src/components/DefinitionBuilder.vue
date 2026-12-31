@@ -263,11 +263,20 @@
       <!-- 3. event -->
       <section v-show="!guided || step === 3" class="sx-card sx-step">
         <h2><span class="n">3</span>Event definition</h2>
+        <div v-if="xmlDraft !== null" class="sx-banner info sx-xml-banner" role="status">
+          <div>
+            <strong>You are editing the event XML directly.</strong>
+            The other fields are hidden because the XML below now decides everything. Only the UEI stays here, because
+            the Syslogd rule in step 4 uses it; the UEI in the XML must match it.
+          </div>
+          <button class="sx-btn" type="button" @click="discardXml">Discard XML changes and use the fields</button>
+        </div>
         <div class="sx-form">
           <label class="sx-field wide">
             <span>UEI</span>
             <input v-model.trim="uei" type="text" spellcheck="false" class="mono" />
           </label>
+          <template v-if="xmlDraft === null">
           <label class="sx-field wide" :class="{ incomplete: labelPlaceholders.length }">
             <span>Event label <em class="muted">(a short title, the same for every event of this kind)</em></span>
             <input
@@ -302,8 +311,10 @@
             <span>Description</span>
             <textarea v-model="descr" rows="2"></textarea>
           </label>
+          </template>
         </div>
 
+        <template v-if="xmlDraft === null">
         <label class="sx-switch">
           <input v-model="alarm" type="checkbox" />
           <span class="track" aria-hidden="true"></span>
@@ -379,10 +390,38 @@
           <label class="sx-check wide"><input v-model="autoClean" type="checkbox" /> Auto-clean (keep only the latest event on the alarm)</label>
         </div>
 
-        <details class="sx-xml">
-          <summary>Event XML</summary>
-          <pre class="mono">{{ eventXmlText }}</pre>
+        </template>
+
+        <details class="sx-xml" :open="!guided || xmlDraft !== null">
+          <summary>Event XML<span v-if="!guided" class="muted"> (editable)</span></summary>
+          <template v-if="!guided">
+            <textarea
+              class="mono sx-xml-edit"
+              :value="effectiveXml"
+              :rows="Math.min(24, Math.max(8, effectiveXml.split('\n').length + 1))"
+              spellcheck="false"
+              aria-label="Event XML"
+              aria-describedby="sx-xml-help"
+              @input="xmlDraft = $event.target.value"
+            ></textarea>
+            <p id="sx-xml-help" class="sx-note small">
+              Change anything the fields don't offer; once you type here, the XML decides. Before it is added, the XML is checked on the server
+              against the event schema of this OpenNMS (<code>eventconf.xsd</code>) and for safety: elements that run
+              commands or send events elsewhere (<code>autoaction</code>, <code>operaction</code>, <code>script</code>,
+              <code>tticket</code>, <code>forward</code>) and HTML that could run in a browser (scripts, event
+              handlers, <code>javascript:</code> links) are refused.
+            </p>
+          </template>
+          <pre v-else class="mono">{{ effectiveXml }}</pre>
         </details>
+        <div v-if="xmlCheckState === 'checking'" class="hint small">Checking the event XML…</div>
+        <div v-else-if="xmlCheckState === 'failed'" class="sx-banner error" role="alert">
+          The event XML could not be checked ({{ xmlCheck.error }}), so it can't be added. Try again in a moment.
+        </div>
+        <div v-else-if="xmlCheckState === 'problems'" class="sx-banner error" role="alert">
+          <strong>The event XML did not pass the check</strong>
+          <ul class="sx-problems"><li v-for="p in xmlCheck.problems" :key="p">{{ p }}</li></ul>
+        </div>
 
         <div class="row actions">
           <div class="sx-field">
@@ -404,14 +443,14 @@
           <button
             class="sx-btn primary"
             type="button"
-            :disabled="!!eventProblems.length || eventSaving || !info?.admin"
+            :disabled="!!eventProblems.length || xmlCheckState !== 'ok' || eventSaving || !info?.admin"
             :title="info?.admin ? '' : 'Only OpenNMS administrators (ROLE_ADMIN) can change the event configuration'"
             @click="guided ? (confirmAdd = true) : saveEvent()"
           >
             {{ eventSaving ? 'Saving…' : 'Add to Event Configuration' }}
           </button>
-          <CopyButton :text="eventXmlText" what="event XML" />
-          <button class="sx-btn" type="button" :disabled="!!eventProblems.length" @click="download(`${sourceName || 'events'}.events.xml`, eventFileText)">Download</button>
+          <CopyButton v-if="!guided" :text="effectiveXml" what="event XML" />
+          <button class="sx-btn" type="button" :disabled="!!eventProblems.length || xmlCheckState !== 'ok'" @click="download(`${sourceName || 'events'}.events.xml`, eventFileText)">Download</button>
         </div>
         <p v-if="sourcesError" class="hint small warn">Could not list the event sources ({{ sourcesError }}). Choose “New source…” and type the name of an existing source to add to it.</p>
         <p v-if="builtInChosenWarning" class="hint small warn">{{ builtInChosenWarning }}</p>
@@ -566,12 +605,12 @@ import SelectMenu from './SelectMenu.vue'
 import SuggestInput from './SuggestInput.vue'
 import {
   alarmDataOf, eventConfigUrl, findEventDefinitions, getDefinitionInfo, getTokens, installSyslogRule, listEventSources,
-  saveEventDefinition, searchEventDefinitions, testRegex
+  checkEventXml, saveEventDefinition, searchEventDefinitions, testRegex
 } from '../api'
 import { fmtNumber, ONMS_SEVERITY } from '../format'
 import {
   ALARM_TYPES, FILE_NAME, KIND_LABEL, RESERVED, SEVERITIES, UEI, VALUE_TYPES,
-  activeParts, buildRegex, regexPieces, captures, checkNames, download, escapeLiteral, eventFileXml, eventXml, partRegex, restIndex,
+  activeParts, buildRegex, regexPieces, captures, checkNames, download, escapeLiteral, eventFileFromXml, eventXml, partRegex, restIndex,
   suggestLogmsg, suggestReductionKey, suggestUei, syslogFileXml, ueiMatchXml
 } from '../definition'
 
@@ -650,7 +689,7 @@ function goTo(n, { acknowledged = false } = {}) {
   window.scrollTo?.(0, 0)
 }
 /** The event definition as it is now was added (not changed since). */
-const eventAddedCurrent = computed(() => !!eventResult.value && lastSaved.value === eventXmlText.value + sourceName.value)
+const eventAddedCurrent = computed(() => !!eventResult.value && lastSaved.value === effectiveXml.value + sourceName.value)
 /** A check mark only for steps the user has worked through and moved on from with Next (step 3: and added). */
 const stepDone = (n) => n < reached.value && n !== step.value && (n !== 3 || eventAddedCurrent.value)
 /** Step 3 passed without adding the event definition (or changed after adding): shown with "!" instead of a check. */
@@ -876,25 +915,69 @@ const eventDef = computed(() => ({
   alarm: alarm.value, alarmType: alarmType.value, reductionKey: reductionKey.value, clearKey: clearKey.value, autoClean: autoClean.value
 }))
 const eventXmlText = computed(() => eventXml(eventDef.value))
-const eventFileText = computed(() => eventFileXml(eventDef.value))
+/** Advanced: the user's own edit of the XML; null while the fields decide it. */
+const xmlDraft = ref(null)
+/** The XML that is shown, checked, downloaded and added. */
+const effectiveXml = computed(() => xmlDraft.value ?? eventXmlText.value)
+const eventFileText = computed(() => eventFileFromXml(effectiveXml.value))
+function discardXml() {
+  xmlDraft.value = null
+}
+/** The event label in the edited XML, for the {placeholder} check. */
+const xmlLabel = computed(() => {
+  if (xmlDraft.value === null) return label.value
+  try {
+    const doc = new DOMParser().parseFromString(xmlDraft.value, 'application/xml')
+    return doc.getElementsByTagNameNS('http://xmlns.opennms.org/xsd/eventconf', 'event-label')[0]?.textContent ?? ''
+  } catch (e) {
+    return ''
+  }
+})
+
+// Server-side check of the XML (eventconf.xsd + safety rules), debounced; adding needs a passing check of this exact text.
+const xmlCheck = ref(null) // { key, ok, problems, error }
+const xmlCheckKey = computed(() => `${uei.value}\n${effectiveXml.value}`)
+let xmlCheckTimer = null
+watch(xmlCheckKey, (key) => {
+  clearTimeout(xmlCheckTimer)
+  xmlCheckTimer = setTimeout(async () => {
+    try {
+      const r = await checkEventXml(effectiveXml.value, uei.value)
+      if (key === xmlCheckKey.value) xmlCheck.value = { key, ok: r.ok, problems: r.problems || [] }
+    } catch (e) {
+      if (key === xmlCheckKey.value) xmlCheck.value = { key, ok: false, problems: [], error: e.message }
+    }
+  }, 400)
+}, { immediate: true })
+const xmlCheckState = computed(() => {
+  const c = xmlCheck.value
+  if (!c || c.key !== xmlCheckKey.value) return 'checking'
+  if (c.error) return 'failed'
+  return c.ok ? 'ok' : 'problems'
+})
 
 const eventProblems = computed(() => {
   const p = []
   if (!UEI.test(uei.value)) p.push('The UEI must start with uei.opennms.org/ and use only letters, digits and . _ / -')
-  if (!label.value.trim()) p.push('Give the event a label.')
-  else if (labelPlaceholders.value.length) p.push(`Finish the event label: replace ${labelPlaceholders.value.join(', ')} with words.`)
-  if (!logmsg.value.trim()) p.push('Give the event a log message.')
+  if (xmlDraft.value === null) {
+    if (!label.value.trim()) p.push('Give the event a label.')
+    else if (labelPlaceholders.value.length) p.push(`Finish the event label: replace ${labelPlaceholders.value.join(', ')} with words.`)
+    if (!logmsg.value.trim()) p.push('Give the event a log message.')
+  } else {
+    const ph = [...new Set(xmlLabel.value.match(/\{[A-Za-z][\w-]*\}/g) || [])]
+    if (ph.length) p.push(`Finish the event label in the XML: replace ${ph.join(', ')} with words.`)
+  }
   if (!sourceName.value) p.push('Choose an event source, or name a new one.')
   else if (sourceChoice.value === NEW_SOURCE && !/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,127}$/.test(sourceName.value)) {
     p.push('Name the new source with letters, digits, spaces and . _ - (start with a letter or digit).')
   } else if (sourceChoice.value === NEW_SOURCE && sources.value.some((x) => x.name.toLowerCase() === sourceName.value.toLowerCase())) {
     p.push(`A source called “${sourceName.value}” already exists; choose it from the list instead.`)
   }
-  if (lastSaved.value && lastSaved.value === eventXmlText.value + sourceName.value) {
+  if (lastSaved.value && lastSaved.value === effectiveXml.value + sourceName.value) {
     p.push('This definition was just added. Change something to add another one (each click adds a new copy).')
   }
-  if (alarm.value && !reductionKey.value.trim()) p.push('An alarm needs a reduction key.')
-  if (alarm.value && alarmType.value === 2 && !clearKey.value.trim()) p.push('A resolution needs the clear key of the problem it clears.')
+  if (xmlDraft.value === null && alarm.value && !reductionKey.value.trim()) p.push('An alarm needs a reduction key.')
+  if (xmlDraft.value === null && alarm.value && alarmType.value === 2 && !clearKey.value.trim()) p.push('A resolution needs the clear key of the problem it clears.')
   return p
 })
 
@@ -910,8 +993,9 @@ async function saveEvent() {
   eventResult.value = null
   try {
     // Append-only: never updates or deletes anything already in the Event Configuration.
-    const r = await saveEventDefinition(sourceName.value, eventXmlText.value)
-    lastSaved.value = eventXmlText.value + sourceName.value
+    const xml = effectiveXml.value
+    const r = await saveEventDefinition(sourceName.value, xml, uei.value)
+    lastSaved.value = xml + sourceName.value
     let copies = 1
     let where = ''
     try {
@@ -1042,7 +1126,8 @@ const leaving = ref(null) // { kind: 'close' | 'back' | 'link', link }
 const snapshot = computed(() => JSON.stringify([
   parts.value.map((p) => [p.mode, p.name, p.valueType, p.customRegex]), manual.value, manualRegex.value, manualNamesText.value,
   useProcess.value, uei.value, label.value, severity.value, logmsg.value, descr.value, alarm.value, alarmType.value,
-  reductionKey.value, problemUei.value, clearKey.value, autoClean.value, sourceChoice.value, newSourceName.value, fileName.value
+  reductionKey.value, problemUei.value, clearKey.value, autoClean.value, sourceChoice.value, newSourceName.value, fileName.value,
+  xmlDraft.value
 ]))
 /** Changed since the builder opened, and not yet both added and installed. */
 const dirty = computed(() => loaded.value && snapshot.value !== baseline.value)
@@ -1118,6 +1203,7 @@ function confirmLeave() {
 onUnmounted(() => {
   detach()
   clearTimeout(problemTimer)
+  clearTimeout(xmlCheckTimer)
 })
 
 defineExpose({ download })
